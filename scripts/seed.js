@@ -1,28 +1,17 @@
 'use strict';
 // Demo data: sellers, listings, keys, past orders and reviews. Do NOT run this against a real store.
 //   npm run seed
-// Logins created:
+// Every demo product belongs to the store itself (single-vendor). Logins created:
 //   buyer   demo@keyport.test   / demo12345   (wallet pre-loaded)
-//   seller  seller@keyport.test / demo12345   (shop "Nimbus Proxies")
 const crypto = require('node:crypto');
 const { query, migrate } = require('../lib/db');
-const { hashPassword } = require('../lib/app');
+const { hashPassword, houseIdP } = require('../lib/app');
 
 const PW = 'demo12345';
-const COMMISSION = 10;
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = (arr) => arr[rnd(0, arr.length - 1)];
 const code = (prefix) => `${prefix}-${crypto.randomBytes(10).toString('hex').toUpperCase().match(/.{5}/g).join('-')}`;
 const daysAgo = (d) => new Date(Date.now() - d * 86400000 - rnd(0, 80000000)).toISOString();
-
-const sellers = [
-  { email: 'seller@keyport.test', name: 'Arjun Mehta', shop: 'Nimbus Proxies', bio: 'Residential and mobile pools since 2021. Replacement within 24 hours if a key fails on first use.' },
-  { email: 'gridline@keyport.test', name: 'Priya Nair', shop: 'Gridline Networks', bio: 'Datacenter ranges on our own ASN. Unmetered ports, clean subnets.' },
-  { email: 'cobalt@keyport.test', name: 'Rohan Das', shop: 'Cobalt Mobile', bio: 'Real 4G/5G device farm across India. Rotating and sticky sessions.' },
-  { email: 'orbit@keyport.test', name: 'Sana Qureshi', shop: 'Orbit ISP', bio: 'Static ISP proxies on native residential ASNs. Long-lived, low-fraud IPs.' },
-  { email: 'tessera@keyport.test', name: 'Vikram Rao', shop: 'Tessera Labs', bio: 'SOCKS5 and developer-friendly pools with a documented API.' },
-  { email: 'northwind@keyport.test', name: 'Meera Iyer', shop: 'Northwind IPs', bio: 'Budget bandwidth bundles for scraping and testing.' },
-];
 
 // [seller index, category, provider, title, description, price (rupees), keys, popularity weight]
 // Demo data only: the keys are fake. Provider names are descriptive labels for the demo, not affiliations.
@@ -68,8 +57,7 @@ const reviewsBy = {
     return u.id;
   };
 
-  const sellerIds = [];
-  for (const s of sellers) sellerIds.push(await upsertUser(s.email, s.name, { status: 'approved', shop: s.shop, bio: s.bio }));
+  const houseId = await houseIdP();
   const demoBuyer = await upsertUser('demo@keyport.test', 'Demo Buyer', { balance: 500000 });
   const buyers = [];
   for (const n of ['Aditya', 'Kavya', 'Imran', 'Neha', 'Karthik', 'Isha', 'Dev', 'Tanvi', 'Yash', 'Pooja']) {
@@ -80,7 +68,7 @@ const reviewsBy = {
   if (Number(c) > 0) { console.log('Listings already exist, skipping listing/order seeding.'); process.exit(0); }
 
   for (const [si, cat, provider, title, desc, price, nKeys, weight] of listings) {
-    const sellerId = sellerIds[si];
+    const sellerId = houseId;
     const [l] = await query('INSERT INTO listings(seller_id,title,category,description,price_paise,provider,created_at) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id',
       [sellerId, title, cat, desc, price * 100, provider, daysAgo(rnd(20, 90))]);
     const prefix = provider.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || cat.slice(0, 3).toUpperCase();
@@ -94,13 +82,12 @@ const reviewsBy = {
     }
     for (const qty of sold) {
       const buyer = pick(buyers);
-      const t = price * 100 * qty; const fee = Math.floor((t * COMMISSION) / 100);
+      const t = price * 100 * qty; const fee = t; // the store keeps the full amount
       const ref = crypto.randomBytes(12).toString('hex');
       const [o] = await query(`INSERT INTO orders(ref,buyer_id,listing_id,seller_id,qty,total_paise,fee_paise,created_at)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`, [ref, buyer, l.id, sellerId, qty, t, fee, daysAgo(rnd(0, 45))]);
       await query(`UPDATE keys SET order_id=$1 WHERE order_id IS NULL AND id IN (SELECT id FROM keys WHERE listing_id=$2 AND order_id IS NULL ORDER BY id LIMIT $3)`,
         [o.id, l.id, qty]);
-      await query('UPDATE users SET seller_balance=seller_balance+$1 WHERE id=$2', [t - fee, sellerId]);
       if (Math.random() < 0.55) {
         const rating = pick([5, 5, 5, 5, 4, 4, 3]);
         await query('INSERT INTO reviews(order_id,listing_id,buyer_id,rating,body,created_at) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT (order_id) DO NOTHING',
@@ -108,6 +95,6 @@ const reviewsBy = {
       }
     }
   }
-  console.log('Demo data ready.\n  buyer : demo@keyport.test   / ' + PW + '\n  seller: seller@keyport.test / ' + PW + '\n  admin : your ADMIN_EMAIL / ADMIN_PASSWORD');
+  console.log('Demo data ready.\n  buyer : demo@keyport.test / ' + PW + '\n  admin : your ADMIN_EMAIL / ADMIN_PASSWORD');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

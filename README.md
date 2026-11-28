@@ -1,4 +1,9 @@
-# Keyport: proxy and VPN key marketplace
+# Keyport: proxy and VPN key store
+
+**Single-vendor by default:** only the admin sells. Every product belongs to the store and the store keeps 100% of each sale.
+Add products in **Admin → Products** (your own keys) or import them with **Admin → Supplier → Sync catalog** (ProxyUniverse, fulfilled automatically).
+Set `SELLERS_ENABLED=1` to turn the old multi-seller marketplace back on (seller shops, applications, payouts, commission).
+
 
 A multi-seller marketplace for proxy and VPN access keys, plus "Official" listings fulfilled live through the ProxyUniverse partner API. No npm dependencies. Node 22.
 
@@ -14,14 +19,13 @@ Database: **SQLite** locally, **Neon Postgres over HTTP** when `DATABASE_URL` is
 
 ```bash
 export ADMIN_EMAIL=admin@keyport.test ADMIN_PASSWORD='adminpass123' DEMO_MODE=1
-npm run seed     # 6 sellers, 20 listings across providers, keys, orders, reviews
+npm run seed     # 20 store products across providers, keys, orders, reviews
 npm start        # http://localhost:3000
 ```
 
 | Role | Login |
 |---|---|
 | Buyer (wallet pre-loaded) | `demo@keyport.test` / `demo12345` |
-| Seller | `seller@keyport.test` / `demo12345` |
 | Admin | your `ADMIN_EMAIL` / `ADMIN_PASSWORD` |
 
 `DEMO_MODE=1` adds free demo funds and auto-approves sellers. Seed data uses fake keys and provider names as labels only. **Never enable demo mode or run the seed on a live store.**

@@ -74,14 +74,14 @@ function stockLabel(n) {
   if (n <= 10) return `<span class="stock low">${n} left</span>`;
   return `<span class="stock">${num(n)} in stock</span>`;
 }
-const official = (l) => (l.official ? '<span class="badge" title="Fulfilled directly by the marketplace">Official</span>' : '');
+const official = (l) => (l.official ? '<span class="badge" title="Sourced live at checkout">Live</span>' : '');
 function listingCard(l) {
   return `<div class="card tilt c-${esc(l.category)}" data-tilt="9" data-go="#/l/${l.id}" tabindex="0" role="link" aria-label="${esc(l.title)}">
     <i class="glare"></i>
     <div class="art">${Art.cover(l.provider, l.category, l.title)}</div>
     <div class="top"><span class="cat">${icon(l.category)}${esc(catName(l.category))}</span>${stockLabel(l.stock)}</div>
     <h3>${esc(l.title)}</h3>
-    <div class="by">${l.provider ? `<span class="prov">${esc(l.provider)}</span>` : ''}${official(l)}<span data-go="#/s/${l.seller_id}" class="seller-link">${esc(l.seller)}</span></div>
+    <div class="by">${l.provider ? `<span class="prov">${esc(l.provider)}</span>` : ''}${official(l)}${state.config.sellersEnabled ? `<span data-go="#/s/${l.seller_id}" class="seller-link">${esc(l.seller)}</span>` : ''}</div>
     <div class="foot"><div class="price">${inr(l.price_paise)}</div>${rating(l.rating, l.reviews)}</div>
   </div>`;
 }
@@ -112,7 +112,7 @@ function afterRender() { const app = $('#app'); initTilt(app); initReveal(app); 
 function renderNav() {
   const u = state.user, h = location.hash || '#/';
   const on = (p) => (h === p || h.startsWith(p + '/') || h.startsWith(p + '?') ? 'on' : '');
-  $('#menu').innerHTML = `<a href="#/browse" class="${on('#/browse')}">Browse</a><a href="#/sell" class="${on('#/sell')}">Sell</a>
+  $('#menu').innerHTML = `<a href="#/browse" class="${on('#/browse')}">Browse</a>${state.config.sellersEnabled ? `<a href="#/sell" class="${on('#/sell')}">Sell</a>` : ''}
     ${u ? `<a href="#/orders" class="${on('#/orders')}">Orders</a>` : ''}${u && u.isAdmin ? `<a href="#/admin" class="${on('#/admin')}">Admin</a>` : ''}
     <a href="#faq" data-act="faq">FAQ</a>`;
   $('#navr').innerHTML = u
@@ -122,15 +122,16 @@ function renderNav() {
 
 // ---------- views ----------
 async function viewHome() {
-  const [stats, all, sellers, prov] = await Promise.all([api('/api/public-stats'), api('/api/listings?sort=popular'), api('/api/top-sellers'), api('/api/providers')]);
+  const SE = state.config.sellersEnabled, shop = esc(state.config.siteName || 'our store');
+  const [stats, all, sellers, prov] = await Promise.all([api('/api/public-stats'), api('/api/listings?sort=popular'), SE ? api('/api/top-sellers') : { sellers: [] }, api('/api/providers')]);
   const cats = Object.entries(state.config.categories);
   const counts = {}; all.listings.forEach((l) => (counts[l.category] = (counts[l.category] || 0) + 1));
   $('#app').innerHTML = `
   <section class="hero"><div class="floor" aria-hidden="true"></div><div class="wrap">
     <div>
       <span class="label eyebrow">Proxy and VPN key marketplace</span>
-      <h1>Buy proxy access keys from sellers you can <em>trust</em>.</h1>
-      <p class="lead">Compare plans from independent sellers and official providers, pay from your wallet, and get the key in your account the moment you check out.</p>
+      ${SE ? '<h1>Buy proxy access keys from sellers you can <em>trust</em>.</h1>' : '<h1>Premium proxy and VPN keys, <em>delivered</em> in seconds.</h1>'}
+      <p class="lead">${SE ? 'Compare plans from independent sellers and official providers, pay from your wallet, and get the key in your account the moment you check out.' : 'Residential, datacenter, mobile, ISP and VPN plans for the top providers. Pay from your wallet and get your key the moment you check out.'}</p>
       <form class="search" data-form="hero-search" role="search">
         <select name="cat" aria-label="Category"><option value="">All</option>${cats.map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
         <input name="q" placeholder="Search a provider, plan or location..." aria-label="Search" autocomplete="off">
@@ -151,7 +152,7 @@ async function viewHome() {
     <div class="cell"><span class="label">Active listings</span><div class="num">${num(stats.listings)}</div></div>
     <div class="cell"><span class="label">Keys in stock</span><div class="num">${num(stats.inStock)}</div></div>
     <div class="cell"><span class="label">Keys delivered</span><div class="num">${num(stats.keysSold)}</div></div>
-    <div class="cell"><span class="label">Verified sellers</span><div class="num">${num(stats.sellers)}</div></div>
+    <div class="cell"><span class="label">${SE ? 'Verified sellers' : 'Providers'}</span><div class="num">${num(SE ? stats.sellers : stats.providers)}</div></div>
   </div></div>
   ${prov.providers.length ? `<div class="marquee" aria-label="Providers"><div class="track">${[0, 1].map(() => prov.providers.map((p, i) => `<a class="c-${['residential', 'datacenter', 'mobile', 'isp', 'socks5', 'vpn', 'other'][i % 7]}" href="#/browse?provider=${encodeURIComponent(p.provider)}"><em>${esc(Art.initials(p.provider))}</em>${esc(p.provider)}</a>`).join('')).join('')}</div></div>` : ''}
   ${prov.providers.length ? `<section class="s"><div class="wrap">
@@ -171,34 +172,36 @@ async function viewHome() {
     <div class="s-head rv"><div><span class="label">How it works</span><h2>From wallet to working proxy in three steps</h2></div></div>
     <div class="steps">
       <div class="step"><span class="n">01</span><h3>Fund your wallet</h3><p>Add money by UPI. We confirm the transfer and credit your wallet, usually within minutes.</p></div>
-      <div class="step"><span class="n">02</span><h3>Pick a listing</h3><p>Compare price, stock, reviews and seller history. Every review comes from a real purchase.</p></div>
-      <div class="step"><span class="n">03</span><h3>Redeem the key</h3><p>The key appears in your orders as soon as you pay. Not working? Report it within ${state.config.disputeDays} days for a refund review.</p></div>
+      <div class="step"><span class="n">02</span><h3>Pick a plan</h3><p>Compare provider, price, stock and reviews. Every review comes from a real purchase.</p></div>
+      <div class="step"><span class="n">03</span><h3>Redeem the key</h3><p>The key appears in your orders as soon as you pay. Not working? Report it within ${state.config.disputeDays} days and we will make it right.</p></div>
     </div>
   </div></section>
-  <section class="s"><div class="wrap">
+  ${SE ? `  <section class="s"><div class="wrap">
     <div class="s-head rv"><div><span class="label">Sellers</span><h2>Top shops this month</h2></div></div>
     <div class="sellers rv">${sellers.sellers.map((s) => `<a class="seller tilt" data-tilt="7" href="#/s/${s.id}"><i class="glare"></i><div class="avatar">${initial(s.shop_name)}</div>
       <div><b>${esc(s.shop_name)}</b><p>${esc(s.bio)}</p><div class="kv"><span><b>${num(s.sold)}</b> sold</span><span><b>${s.listings}</b> listings</span><span>${s.rating ? '<b>' + s.rating.toFixed(1) + '</b> rating' : 'new'}</span></div></div></a>`).join('')}</div>
   </div></section>
+` : ''}
   <section class="s" style="padding-top:0"><div class="wrap">
     <div class="trust rv">
       <div>${icon('wallet')}<h4>Wallet checkout</h4><p>One balance for every seller. No card details shared with anyone.</p></div>
-      <div>${icon('shield')}<h4>Approved sellers only</h4><p>Every shop is reviewed before it can list a single key.</p></div>
+      <div>${icon('shield')}${SE ? '<h4>Approved sellers only</h4><p>Every shop is reviewed before it can list a single key.</p>' : `<h4>Sold by ${shop}</h4><p>Every plan is sourced, stocked and supported by us. No middlemen.</p>`}</div>
       <div>${icon('star')}<h4>Verified reviews</h4><p>Only buyers who purchased a listing can rate it.</p></div>
       <div>${icon('check')}<h4>Refund protection</h4><p>Report a dead key within ${state.config.disputeDays} days. Approved claims go back to your wallet.</p></div>
     </div>
   </div></section>
   <section class="s" style="padding-top:0"><div class="wrap"><div class="cta rv">
-    <div><span class="label">For sellers</span><h2 style="margin-top:14px">Sell your proxy keys to a ready audience.</h2><p class="note" style="margin:10px 0 0;position:relative">Flat ${state.config.commissionPct}% fee. No listing or monthly charges.</p></div>
-    <a class="btn lg" href="#/sell">Open your shop</a>
+    ${SE ? `<div><span class="label">For sellers</span><h2 style="margin-top:14px">Sell your proxy keys to a ready audience.</h2><p class="note" style="margin:10px 0 0;position:relative">Flat ${state.config.commissionPct}% fee. No listing or monthly charges.</p></div>
+    <a class="btn lg" href="#/sell">Open your shop</a>` : `<div><span class="label">Ready when you are</span><h2 style="margin-top:14px">Pick a plan and start in under a minute.</h2><p class="note" style="margin:10px 0 0;position:relative">Top up once, buy any plan, keys land in your account instantly.</p></div>
+    <a class="btn lg" href="#/browse">Browse all plans</a>`}
   </div></div></section>
   <section class="s" id="faq" style="padding-top:0"><div class="wrap" style="max-width:860px">
     <div class="s-head rv"><div><span class="label">FAQ</span><h2>Questions, answered</h2></div></div>
     <details><summary>How do I add money to my wallet?</summary><p>Open Wallet, enter an amount, pay it by UPI using the details shown, and submit the transaction ID. An admin verifies the transfer and credits your balance.</p></details>
     <details><summary>When do I get my key?</summary><p>Immediately. Paying from your wallet reserves the keys and shows them in Orders in the same second. Official listings are fulfilled live by our supplier, which usually takes a few seconds.</p></details>
-    <details><summary>What if a key does not work?</summary><p>Open the order and press "Report a problem" within ${state.config.disputeDays} days. An admin reviews it and refunds your wallet if the key is faulty.</p></details>
-    <details><summary>What does "Official" mean?</summary><p>Official listings are bought from our supplier at the moment you check out, so stock and price are checked live. If the supplier cannot deliver, you are refunded automatically.</p></details>
-    <details><summary>How do sellers get paid?</summary><p>Each sale credits the seller's balance, minus the ${state.config.commissionPct}% fee. Sellers request a payout to UPI or bank and an admin processes it.</p></details>
+    <details><summary>What if a key does not work?</summary><p>Open the order and press "Report a problem" within ${state.config.disputeDays} days. We review it and refund your wallet if the key is faulty.</p></details>
+    <details><summary>What does "Live" mean?</summary><p>Live plans are sourced the moment you check out, so stock and price are checked in real time. If a plan cannot be delivered, you are refunded automatically.</p></details>
+    ${SE ? `<details><summary>How do sellers get paid?</summary><p>Each sale credits the seller's balance, minus the ${state.config.commissionPct}% fee. Sellers request a payout to UPI or bank and an admin processes it.</p></details>` : `<details><summary>Who sells these plans?</summary><p>${shop} sells every plan directly. Keys are delivered to your account and we handle support and refunds.</p></details>`}
     <details><summary>Are provider names affiliated with this marketplace?</summary><p>No. Provider names describe what a plan gives access to. All trademarks belong to their owners.</p></details>
   </div></section>`;
   const g = $('#globe'); if (g && window.Globe) stopGlobe = window.Globe.mount(g);
@@ -291,10 +294,12 @@ async function viewListing(id) {
     <h1>${esc(l.title)} ${official(l)}</h1>
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">${rating(l.rating, l.reviews)}<span class="mono" style="font-size:12px;color:var(--mute)">${num(l.sold)} sold</span>${stockLabel(l.stock)}</div>
     <p class="desc" style="margin-top:20px">${esc(l.description) || 'No description provided.'}</p>
-    <div class="facts"><div><span class="label">Price per key</span><b>${inr(l.price_paise)}</b></div><div><span class="label">Delivery</span><b>${l.official ? 'Live, seconds' : 'Instant'}</b></div><div><span class="label">Protection</span><b>${state.config.disputeDays}-day refund review</b></div></div>
-    <a class="seller tilt" data-tilt="5" href="#/s/${seller.id}" style="margin-bottom:34px"><i class="glare"></i><div class="avatar">${initial(seller.shop_name)}</div>
+    <div class="facts"><div><span class="label">Price per key</span><b>${inr(l.price_paise)}</b></div><div><span class="label">Delivery</span><b>${l.official ? 'Seconds' : 'Instant'}</b></div><div><span class="label">Protection</span><b>${state.config.disputeDays}-day refund review</b></div></div>
+    ${state.config.sellersEnabled ? `    <a class="seller tilt" data-tilt="5" href="#/s/${seller.id}" style="margin-bottom:34px"><i class="glare"></i><div class="avatar">${initial(seller.shop_name)}</div>
       <div><span class="label">Sold by</span><div style="font-weight:600;font-size:17px;margin-top:6px">${esc(seller.shop_name)}</div><p>${esc(seller.bio)}</p>
-      <div class="kv"><span><b>${num(seller.sold)}</b> keys sold</span><span>${seller.rating ? '<b>' + seller.rating.toFixed(1) + '</b> avg rating' : 'new seller'}</span></div></div></a>
+      <div class="kv"><span><b>${num(seller.sold)}</b> keys sold</span><span>${seller.rating ? '<b>' + seller.rating.toFixed(1) + '</b> avg rating' : 'new seller'}</span></div></div></a>` : `<div class="seller" style="margin-bottom:34px"><div class="avatar">${initial(state.config.siteName)}</div>
+      <div><span class="label">Sold and supported by</span><div style="font-weight:600;font-size:17px;margin-top:6px">${esc(state.config.siteName)}</div><p>Instant delivery to your account, ${state.config.disputeDays}-day problem reporting and wallet refunds.</p>
+      <div class="kv"><span><b>${num(l.sold)}</b> sold</span><span>${l.rating ? '<b>' + l.rating.toFixed(1) + '</b> rating' : 'new plan'}</span></div></div></div>`}
     <h2 style="font-size:26px">Reviews</h2>
     <div class="reviews">${reviews.length ? reviews.map((r) => `<div class="review">${stars(r.rating)}<span class="who">${esc(r.name)} · ${esc(ago(r.created_at))}</span>${r.body ? `<p>${esc(r.body)}</p>` : ''}</div>`).join('') : '<div class="empty" style="margin-top:14px">No reviews yet.</div>'}</div>
   </div>
@@ -308,7 +313,7 @@ async function viewListing(id) {
       <button class="btn lg block" data-act="purchase" data-id="${l.id}" data-price="${l.price_paise}" data-max="${max}" data-official="${l.official ? 1 : 0}">Buy with wallet</button>
       <div class="note">${u ? `Wallet balance <b class="mono" style="color:var(--text)">${inr(u.balance)}</b>. <a class="link" href="#/wallet">Add funds</a>` : 'Log in to buy. Keys are delivered instantly.'}</div>`
       : `<button class="btn lg block" disabled>${own ? 'This is your listing' : !active ? 'Unavailable' : 'Out of stock'}</button>`}
-    <div class="note">${l.official ? 'Official plans are bought live from our supplier. If it cannot deliver you are refunded automatically.' : `Seller fee ${state.config.commissionPct}% is paid by the seller. You pay the listed price.`}</div>
+    <div class="note">${l.official ? 'Live plan: sourced the moment you pay. If it cannot be delivered you are refunded automatically.' : state.config.sellersEnabled ? `Seller fee ${state.config.commissionPct}% is paid by the seller. You pay the listed price.` : 'Price includes everything. No hidden fees.'}</div>
   </aside></div></div>`;
   $('#qty')?.addEventListener('input', updateTotal);
 }
@@ -326,6 +331,7 @@ function readOptions() {
 }
 
 async function viewSeller(id) {
+  if (!state.config.sellersEnabled) { location.replace('#/browse'); return; }
   const [{ seller: s }, { listings }] = await Promise.all([api('/api/sellers/' + id), api('/api/listings?seller=' + encodeURIComponent(id))]);
   $('#app').innerHTML = `<div class="wrap page"><div class="crumbs"><a href="#/">Home</a> / Sellers / ${esc(s.shop_name)}</div>
   <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap"><div class="avatar" style="width:72px;height:72px;font-size:30px;border-radius:18px">${initial(s.shop_name)}</div>
@@ -366,7 +372,7 @@ async function viewOrders() {
   const pending = orders.some((o) => ['processing', 'review'].includes(o.status));
   $('#app').innerHTML = `<div class="wrap page"><div class="crumbs"><a href="#/">Home</a> / Orders</div><h1>My orders</h1><p class="sub">Your keys are listed under each order. Copy them into the provider's dashboard to activate.</p>
   <div style="margin-top:28px">${orders.length ? orders.map((o) => `<div class="order"><div class="h"><div><span class="label">Order #${o.id} · ${esc(ago(o.created_at))}</span>
-    <h3 style="margin-top:8px"><a href="#/l/${o.listing_id}">${esc(o.listing)}</a> ${statusTag(o.status)}</h3><div class="note" style="margin-top:4px">${esc(o.seller)} · ${o.qty} × ${esc(catName(o.category))} · ${inr(o.total_paise)}</div></div>
+    <h3 style="margin-top:8px"><a href="#/l/${o.listing_id}">${esc(o.listing)}</a> ${statusTag(o.status)}</h3><div class="note" style="margin-top:4px">${state.config.sellersEnabled ? esc(o.seller) + ' · ' : ''}${o.provider ? esc(o.provider) + ' · ' : ''}${o.qty} × ${esc(catName(o.category))} · ${inr(o.total_paise)}</div></div>
     <div class="acts">${o.status === 'completed' ? `${o.my_rating ? `<span class="rate">${stars(o.my_rating)} your rating</span>` : `<button class="btn ghost sm" data-act="review" data-id="${o.id}" data-title="${esc(o.listing)}">Leave a review</button>`}
       ${o.dispute ? `<span class="st ${o.dispute === 'open' ? 'warn' : o.dispute === 'refunded' ? 'ok' : 'bad'}">Report: ${esc(o.dispute)}</span>` : `<button class="btn ghost sm" data-act="dispute" data-id="${o.id}" data-title="${esc(o.listing)}">Report a problem</button>`}` : ''}</div></div>
     ${['processing', 'review'].includes(o.status) ? '<div class="callout">This order is being confirmed with the supplier. The key will appear here shortly, or the full amount returns to your wallet automatically.</div>' : ''}
@@ -388,12 +394,13 @@ function viewAccount() {
     <label>Current password</label><input name="current" type="password" autocomplete="current-password" required>
     <label>New password (8+ characters)</label><input name="next" type="password" autocomplete="new-password" minlength="8" required>
     <div class="err" id="err"></div><button class="btn block" style="margin-top:6px">Update password</button><p class="note" style="margin:12px 0 0">You will be signed out on other devices.</p></form>
-    <div><h3 style="font-size:20px;margin-bottom:14px">Shortcuts</h3><div class="acts" style="flex-wrap:wrap"><a class="btn ghost" href="#/orders">My orders</a><a class="btn ghost" href="#/wallet">Wallet</a><a class="btn ghost" href="#/sell">${u.sellerStatus === 'approved' ? 'Seller dashboard' : 'Become a seller'}</a>${u.isAdmin ? '<a class="btn ghost" href="#/admin">Admin</a>' : ''}</div>
+    <div><h3 style="font-size:20px;margin-bottom:14px">Shortcuts</h3><div class="acts" style="flex-wrap:wrap"><a class="btn ghost" href="#/orders">My orders</a><a class="btn ghost" href="#/wallet">Wallet</a>${state.config.sellersEnabled ? `<a class="btn ghost" href="#/sell">${u.sellerStatus === 'approved' ? 'Seller dashboard' : 'Become a seller'}</a>` : ''}${u.isAdmin ? '<a class="btn ghost" href="#/admin">Admin</a>' : ''}</div>
     <div style="margin-top:26px"><button class="btn danger" data-act="logout">Log out</button></div></div></div></div>`;
 }
 
 let sellTab = 'listings';
 async function viewSell() {
+  if (!state.config.sellersEnabled) { location.replace('#/browse'); return; }
   const u = state.user;
   if (!u) {
     $('#app').innerHTML = `<div class="wrap page"><div class="crumbs"><a href="#/">Home</a> / Sell</div><h1>Sell your proxy keys</h1><p class="sub" style="max-width:560px">Open a shop, list your plans, upload keys and get paid per sale. ${state.config.commissionPct}% fee, no monthly charge.</p>
@@ -441,13 +448,23 @@ async function viewAdmin() {
   if (!state.user || !state.user.isAdmin) return gate('Admins only.');
   const d = await api('/api/admin/overview');
   const badge = (n) => (n ? `<span class="dot">${n}</span>` : '');
-  const tabs = [['overview', 'Overview', 0], ['orders', 'Orders', d.stuckOrders], ['disputes', 'Disputes', d.openDisputes], ['deposits', 'Deposits', d.pendingDeposits], ['withdrawals', 'Payouts', d.pendingWithdrawals], ['sellers', 'Sellers', d.pendingSellers], ['listings', 'Listings', 0], ['supplier', 'Supplier', 0]];
+  const SE = state.config.sellersEnabled;
+  const tabs = [['overview', 'Overview', 0], ['products', 'Products', 0], ['orders', 'Orders', d.stuckOrders], ['disputes', 'Disputes', d.openDisputes], ['deposits', 'Deposits', d.pendingDeposits],
+    ...(SE ? [['withdrawals', 'Payouts', d.pendingWithdrawals], ['sellers', 'Sellers', d.pendingSellers], ['listings', 'Listings', 0]] : []), ['supplier', 'Supplier', 0]];
+  if (!tabs.some((t) => t[0] === adminTab)) adminTab = 'overview';
+  let prods = [];
+  if (adminTab === 'products') prods = (await api('/api/admin/products')).products;
   const act = (b) => `<div class="acts">${b}</div>`;
   if (adminTab === 'supplier' && !supplierInfo) { try { supplierInfo = await api('/api/admin/supplier'); } catch (e) { supplierInfo = { error: e.message }; } }
   const body = {
-    overview: () => `<div class="kpis"><div class="kpi"><span class="label">Gross sales</span><b>${inr(d.gmv_paise)}</b></div><div class="kpi"><span class="label">Seller fees</span><b>${inr(d.fees_paise)}</b></div>
-      <div class="kpi"><span class="label">Official margin</span><b>${inr(d.margin_paise)}</b></div><div class="kpi"><span class="label">Orders</span><b>${num(d.orderCount)}</b></div><div class="kpi"><span class="label">Users</span><b>${num(d.users)}</b></div></div>
-      <p class="note">Needs attention: ${d.stuckOrders} supplier orders, ${d.openDisputes} disputes, ${d.pendingDeposits} deposits, ${d.pendingWithdrawals} payouts, ${d.pendingSellers} seller applications.</p>`,
+    overview: () => `<div class="kpis"><div class="kpi"><span class="label">Total revenue</span><b>${inr(d.gmv_paise)}</b></div><div class="kpi"><span class="label">Last 30 days</span><b>${inr(d.revenue30_paise)}</b></div>
+      <div class="kpi"><span class="label">Supplier margin</span><b>${inr(d.margin_paise)}</b></div><div class="kpi"><span class="label">Orders</span><b>${num(d.orderCount)}</b></div><div class="kpi"><span class="label">Keys in stock</span><b>${num(d.stock)}</b></div><div class="kpi"><span class="label">Customers</span><b>${num(d.users)}</b></div>${SE ? `<div class="kpi"><span class="label">Seller fees</span><b>${inr(d.fees_paise)}</b></div>` : ''}</div>
+      <p class="note">Needs attention: ${d.stuckOrders} supplier orders, ${d.openDisputes} problem reports, ${d.pendingDeposits} deposits${SE ? `, ${d.pendingWithdrawals} payouts, ${d.pendingSellers} seller applications` : ''}.</p>
+      <div class="acts" style="margin-top:18px"><button class="btn" data-act="newproduct">+ New product</button><button class="btn ghost" data-act="admtab" data-t="products">Manage products</button><button class="btn ghost" data-act="admtab" data-t="supplier">Supplier sync</button></div>`,
+    products: () => `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px"><p class="note" style="margin:0">Your own products use keys you upload. <b>Live</b> products come from the supplier sync and are fulfilled automatically.</p><button class="btn" data-act="newproduct">+ New product</button></div>
+      ${prods.length ? `<div class="tw"><table><thead><tr><th>Product</th><th>Type</th><th>Price</th><th>Stock</th><th>Sold</th><th>Status</th><th></th></tr></thead><tbody>${prods.map((l) => `<tr><td class="wrapc"><a href="#/l/${l.id}"><b>${esc(l.title)}</b></a><div class="note">${esc(catName(l.category))}${l.provider ? ' · ' + esc(l.provider) : ''}</div></td>
+        <td>${l.official ? '<span class="badge">Live</span>' : '<span class="st">Own keys</span>'}</td><td>${inr(l.price_paise)}</td><td class="mono">${l.stock}</td><td class="mono">${l.sold}</td><td>${statusTag(l.status)}</td>
+        <td>${act(`${l.official ? '' : `<button class="btn sm" data-act="addkeys" data-id="${l.id}" data-title="${esc(l.title)}">Add keys</button>`}${l.official ? '' : `<button class="btn ghost sm" data-act="editprice" data-id="${l.id}" data-price="${l.price_paise / 100}">Price</button>`}<button class="btn ghost sm" data-act="pause" data-id="${l.id}" data-to="${l.status === 'active' ? 'paused' : 'active'}">${l.status === 'active' ? 'Pause' : 'Resume'}</button><button class="btn danger sm" data-act="adm" data-u="listings/${l.id}" data-b='{"status":"removed"}'>Remove</button>`)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No products yet. Create one, or sync the supplier catalog.</div>'}`,
     orders: () => d.orders.length ? `<div class="tw"><table><thead><tr><th>#</th><th>Date</th><th>Buyer</th><th>Listing</th><th>Qty</th><th>Paid</th><th>Cost</th><th>Status</th><th></th></tr></thead><tbody>${d.orders.map((o) => `<tr><td>${o.id}</td><td>${esc(ago(o.created_at))}</td><td>${esc(o.email)}</td><td class="wrapc">${esc(o.title)}</td><td class="mono">${o.qty}</td><td>${inr(o.total_paise)}</td><td>${o.cost_paise ? inr(o.cost_paise) : '-'}</td>
       <td>${statusTag(o.status)}${o.note ? `<div class="note mono">${esc(o.note.split('|')[0])}</div>` : ''}</td>
       <td>${['processing', 'review'].includes(o.status) ? act(`<button class="btn sm" data-act="adm" data-u="orders/${o.ref}/retry">Retry</button><button class="btn danger sm" data-act="adm" data-u="orders/${o.ref}/refund">Refund</button>`) : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No orders.</div>',
@@ -487,7 +504,7 @@ function authModal(mode) {
   <form id="authform" data-mode="${mode}">${su ? '<label>Name</label><input name="name" autocomplete="name" required maxlength="80">' : ''}
   <label>Email</label><input name="email" type="email" autocomplete="email" required>
   <label>Password</label><input name="password" type="password" autocomplete="${su ? 'new-password' : 'current-password'}" required minlength="8">
-  ${state.config.demoMode && !su ? '<div class="callout">Demo buyer: <span class="mono">demo@keyport.test</span> / <span class="mono">demo12345</span><br>Demo seller: <span class="mono">seller@keyport.test</span> / <span class="mono">demo12345</span></div>' : ''}
+  ${state.config.demoMode && !su ? '<div class="callout">Demo buyer: <span class="mono">demo@keyport.test</span> / <span class="mono">demo12345</span></div>' : ''}
   <div class="err" id="err"></div><div class="row"><button type="button" class="btn ghost" data-act="close">Cancel</button><button class="btn">${su ? 'Create account' : 'Log in'}</button></div>
   <p class="note" style="margin:16px 0 0;text-align:center">${su ? 'Have an account?' : 'New here?'} <button type="button" class="link" data-act="${su ? 'login' : 'signup'}">${su ? 'Log in' : 'Sign up'}</button></p></form>`);
 }
@@ -495,14 +512,15 @@ function formModal(id, title, sub, fields, submit, extra = '') {
   openModal(`<h3>${esc(title)}</h3><p class="sub">${sub}</p><form id="${id}" ${extra}>${fields}<div class="err" id="err"></div>
   <div class="row"><button type="button" class="btn ghost" data-act="close">Cancel</button><button class="btn">${esc(submit)}</button></div></form>`);
 }
-function newListingModal() {
-  formModal('listform', 'New listing', 'You can add keys right after creating it.',
+function refreshManage() { return parseHash().path === '/admin' ? viewAdmin() : viewSell(); }
+function newListingModal(formId = 'listform') {
+  formModal(formId, formId === 'prodform' ? 'New product' : 'New listing', 'You can add keys right after creating it.',
     `<label>Title</label><input name="title" required maxlength="90" placeholder="Residential Rotating 5 GB">
     <label>Category</label><select name="category" required>${Object.entries(state.config.categories).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
     <label>Provider (optional)</label><input name="provider" maxlength="40" list="provlist" placeholder="Which service the key is for"><datalist id="provlist">${KNOWN_PROVIDERS.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
     <label>Description</label><input name="description" maxlength="800" placeholder="Locations, protocol, validity, replacement policy">
     <label>Price per key (₹)</label><input name="price" type="number" min="1" step="0.01" required>
-    <div class="callout">Only list keys you actually hold and are allowed to resell. Provider names are descriptive and do not imply an affiliation.</div>`, 'Create listing');
+    <div class="callout">Only list keys you actually hold and are allowed to resell. Provider names are descriptive and do not imply an affiliation.</div>`, formId === 'prodform' ? 'Create product' : 'Create listing');
 }
 
 // ---------- events ----------
@@ -575,7 +593,8 @@ document.addEventListener('click', async (e) => {
       case 'newlisting': newListingModal(); break;
       case 'addkeys': formModal('keysform', 'Add keys', esc(el.dataset.title) + '. One key per line. Duplicates are skipped.', '<textarea name="keys" required placeholder="KEY-AAAA-1111&#10;KEY-BBBB-2222"></textarea>', 'Upload keys', `data-id="${el.dataset.id}"`); break;
       case 'editprice': formModal('priceform', 'Change price', 'New price per key in rupees.', `<label>Price (₹)</label><input name="price" type="number" min="1" step="0.01" required value="${esc(el.dataset.price)}">`, 'Save', `data-id="${el.dataset.id}"`); break;
-      case 'pause': await api('/api/seller/listings/' + el.dataset.id, 'PUT', { status: el.dataset.to }); viewSell(); break;
+      case 'pause': await api('/api/seller/listings/' + el.dataset.id, 'PUT', { status: el.dataset.to }); refreshManage(); break;
+      case 'newproduct': newListingModal('prodform'); break;
       case 'admtab': adminTab = el.dataset.t; viewAdmin(); break;
       case 'refreshsupplier': supplierInfo = null; viewAdmin(); break;
       case 'syncsupplier': syncSupplier(); break;
@@ -604,8 +623,9 @@ document.addEventListener('submit', async (e) => {
       case 'depform': await api('/api/wallet/deposit', 'POST', fd); toast('Submitted. We will credit your wallet after confirming.'); viewWallet(); break;
       case 'applyform': { const r = await api('/api/seller/apply', 'POST', fd); toast(r.status === 'approved' ? 'Your shop is live' : 'Application submitted'); viewSell(); break; }
       case 'listform': { const r = await api('/api/seller/listings', 'POST', fd); closeModal(); toast('Listing created. Now add keys.'); await viewSell(); formModal('keysform', 'Add keys', esc(fd.title) + '. One key per line.', '<textarea name="keys" required placeholder="KEY-AAAA-1111&#10;KEY-BBBB-2222"></textarea>', 'Upload keys', `data-id="${r.id}"`); break; }
-      case 'keysform': { const r = await api(`/api/seller/listings/${f.dataset.id}/keys`, 'POST', { keys: fd.keys }); closeModal(); toast(`Added ${r.added} keys` + (r.skippedDuplicates ? `, skipped ${r.skippedDuplicates} duplicates` : '')); viewSell(); break; }
-      case 'priceform': await api('/api/seller/listings/' + f.dataset.id, 'PUT', { price: fd.price }); closeModal(); toast('Price updated'); viewSell(); break;
+      case 'keysform': { const r = await api(`/api/seller/listings/${f.dataset.id}/keys`, 'POST', { keys: fd.keys }); closeModal(); toast(`Added ${r.added} keys` + (r.skippedDuplicates ? `, skipped ${r.skippedDuplicates} duplicates` : '')); refreshManage(); break; }
+      case 'priceform': await api('/api/seller/listings/' + f.dataset.id, 'PUT', { price: fd.price }); closeModal(); toast('Price updated'); refreshManage(); break;
+      case 'prodform': { const r = await api('/api/admin/products', 'POST', fd); closeModal(); toast('Product created. Now add keys.'); adminTab = 'products'; await viewAdmin(); formModal('keysform', 'Add keys', esc(fd.title) + '. One key per line.', '<textarea name="keys" required placeholder="KEY-AAAA-1111&#10;KEY-BBBB-2222"></textarea>', 'Upload keys', `data-id="${r.id}"`); break; }
       case 'wdform': await api('/api/seller/withdraw', 'POST', fd); toast('Payout requested'); await refreshUser(); viewSell(); break;
       case 'reviewform': await api('/api/reviews', 'POST', { orderId: Number(f.dataset.id), rating: Number($('#starsel').dataset.v), body: fd.body }); closeModal(); toast('Thanks for your review'); viewOrders(); break;
       case 'disputeform': await api('/api/disputes', 'POST', { orderId: Number(f.dataset.id), reason: fd.reason }); closeModal(); toast('Report sent. We will review it.'); viewOrders(); break;
