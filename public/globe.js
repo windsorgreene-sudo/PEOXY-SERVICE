@@ -57,7 +57,8 @@
   const LINKS = [[0, 7], [0, 3], [1, 6], [2, 11], [3, 4], [3, 5], [7, 8], [8, 9], [6, 8], [10, 8], [11, 12], [4, 9], [1, 13], [0, 11], [7, 6]];
   const PAL = [[0.22, 0.85, 1.0], [0.55, 0.48, 1.0], [0.30, 0.94, 0.77], [1.0, 0.71, 0.33], [1.0, 0.42, 0.55], [0.72, 0.94, 0.30]], DIM = [0.42, 0.50, 0.78];
 
-  function mount(container) {
+  function mount(container, onReady) {
+    let readyFired = false;
     const canvas = document.createElement('canvas');
     canvas.setAttribute('aria-hidden', 'true');
     container.prepend(canvas);
@@ -141,6 +142,7 @@
     }
 
     function draw() {
+      if (w < 2 || h < 2) return;
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform1f(U.uYaw, yaw); gl.uniform1f(U.uPitch, pitch); gl.uniform1f(U.uScale, 0.74);
       gl.uniform1f(U.uPx, (w / 560) * 1.0 * (dpr > 1 ? 1 : 1)); gl.uniform1f(U.uSizeMul, 1); gl.uniform1f(U.uAlphaMul, 1);
@@ -161,6 +163,7 @@
       });
       gl.bindBuffer(gl.ARRAY_BUFFER, pktBuf.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pktArr);
       bind(pktBuf); gl.drawArrays(gl.POINTS, 0, pktBuf.n);
+      if (!readyFired && !gl.isContextLost()) { readyFired = true; canvas.classList.add('on'); if (onReady) onReady(); }
     }
 
     function frame(now) {

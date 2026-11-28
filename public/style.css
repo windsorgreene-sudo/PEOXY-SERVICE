@@ -34,7 +34,7 @@ h1,h2,h3,h4{margin:0;font-weight:800;letter-spacing:-.04em;line-height:1.02}
 .menu a{color:var(--dim);padding:7px 13px;border-radius:999px;font-size:14.5px;font-weight:600;border:2px solid transparent}
 .menu a:hover{color:var(--ink);border-color:var(--ink)}
 .menu a.on{color:var(--ink);background:var(--white);border-color:var(--ink);box-shadow:2px 2px 0 var(--ink)}
-.nav-r{display:flex;align-items:center;gap:8px}
+.nav-r{display:flex;align-items:center;gap:8px}.nav-r .btn,.nav-r .chip{white-space:nowrap}
 .chip{display:inline-flex;align-items:center;gap:8px;padding:6px 13px;border:var(--b);border-radius:999px;font:700 13px var(--mono);background:var(--white);box-shadow:2px 2px 0 var(--ink)}
 .chip i{width:8px;height:8px;border-radius:50%;background:var(--green);border:1.5px solid var(--ink)}
 .burger{display:none;background:var(--white);border:var(--b);border-radius:10px;width:42px;height:42px;cursor:pointer}
@@ -334,9 +334,33 @@ td.wrapc{white-space:normal;min-width:200px}
 .imgprev img{width:100%;height:100%;object-fit:cover}
 @media(max-width:720px){.info2{grid-template-columns:1fr}}
 
+/* ---------- states: loading / failed / confirmed ---------- */
+.sk{display:inline-block;height:.8em;vertical-align:middle;border-radius:6px;background:linear-gradient(100deg,#e3dccd 30%,#f3eee4 50%,#e3dccd 70%);background-size:300% 100%;animation:sh 1.4s infinite}
+.failchip{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--bad)}
+.avail{display:inline-block;margin:0 0 20px;padding:10px 14px;border:var(--b);border-radius:12px;background:var(--white);font-size:15px;max-width:560px}
+.avail.ok{background:#dcf7e9}.avail.out{background:#ffe7a3}.avail.none,.avail.err{background:var(--white)}
+.hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.hero-copy .search{box-shadow:3px 3px 0 var(--ink)}
+.steps.four{grid-template-columns:repeat(4,1fr)}
+.steps.four .step{min-height:250px;padding:24px}.steps.four .step h3{font-size:23px;margin-top:36px}
+.step:nth-child(4){--c:var(--pink)}
+/* globe: static drawing until WebGL is ready; drag hint only when interactive */
+.globe-fallback{position:absolute;inset:6%;width:88%;height:88%}
+.globe canvas{opacity:0;transition:opacity .4s}.globe canvas.on{opacity:1}
+.stage.ready .globe-fallback{display:none}
+.tag3d{opacity:0;transition:opacity .3s}.stage.ready .tag3d{opacity:1}
+/* product page: seller, delivery, reporting */
+.facts .label{display:block}
+.dlv{border:var(--b);border-radius:var(--r);background:var(--white);box-shadow:4px 4px 0 var(--ink);margin:0 0 36px;display:grid;grid-template-columns:repeat(3,1fr)}
+.dlv>div{padding:18px 20px;border-right:var(--b)}.dlv>div:last-child{border-right:0}
+.dlv b{display:block;font-size:16px;margin:8px 0 4px}.dlv p{margin:0;color:var(--dim);font-size:14px}
+.soldout{border:var(--b);border-radius:12px;background:#ffe7a3;padding:12px 14px;font-weight:600;font-size:14.5px}
+.stock.out{color:var(--bad);font-weight:800}
+
 /* ============ Responsive ============ */
 @media(max-width:1100px){.cats{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:1000px){
+  .steps.four{grid-template-columns:1fr 1fr}.dlv{grid-template-columns:1fr}.dlv>div{border-right:0;border-bottom:var(--b)}.dlv>div:last-child{border-bottom:0}
   .hero .wrap{grid-template-columns:1fr}.stage{max-width:520px;margin:20px auto 0}
   .steps,.sellers{grid-template-columns:1fr}.trust{grid-template-columns:1fr 1fr}
   .detail{grid-template-columns:1fr}.buybox{position:static}.split{grid-template-columns:1fr}
@@ -349,8 +373,11 @@ td.wrapc{white-space:normal;min-width:200px}
   .browse{grid-template-columns:1fr}.filters{position:static;flex-direction:row;flex-wrap:wrap;max-height:none}
   .cats{grid-template-columns:1fr 1fr}.cta{padding:32px 24px}.trust{grid-template-columns:1fr}
   .facts{grid-template-columns:1fr}.f1{left:-8px}.f2{right:-8px}.f3{left:-4px}.float .fc{min-width:140px}
-  .hero{padding-top:36px}section.s{padding:60px 0}.strip .num{font-size:32px}
+  .hero{padding-top:30px}section.s{padding:60px 0}.steps.four{grid-template-columns:1fr}
+  .hero h1{font-size:40px}.stage{max-width:100%;border-radius:20px;padding:14px}.float .fc{min-width:0;padding:9px 11px}.float .fc b{font-size:13px}
+  .f2{top:auto;bottom:30%}.hero-actions .btn{flex:1}.strip .num{font-size:32px}
 }
+@media(max-width:400px){.nav .wrap{padding:0 14px;gap:8px}.logo{font-size:18px}.logo svg{width:24px;height:24px}.nav-r .btn.sm{padding:6px 9px;font-size:12.5px}.nav-r .chip{padding:5px 9px;font-size:12px}.burger{width:38px;height:38px}}
 @media(prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important}.rv,.step{opacity:1!important;transform:none!important}
 }

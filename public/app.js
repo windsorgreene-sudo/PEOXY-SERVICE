@@ -70,7 +70,7 @@ const statusTag = (s) => `<span class="st ${['completed', 'paid', 'approved', 'a
 const initial = (s) => esc((s || '?').trim().charAt(0).toUpperCase());
 
 function stockLabel(n) {
-  if (n <= 0) return '<span class="stock out">Out of stock</span>';
+  if (n <= 0) return '<span class="stock out">Sold out</span>';
   if (n <= 10) return `<span class="stock low">${n} left</span>`;
   return `<span class="stock">${num(n)} in stock</span>`;
 }
@@ -82,7 +82,7 @@ const FEATURES = {
   isp: ['Static IP that stays the same', 'Residential ASN, datacenter speed', 'Good for long sessions', 'Dedicated to you'],
   socks5: ['SOCKS5 with username/password', 'Works with any app or tool', 'UDP support on most plans', 'Private pool'],
   vpn: ['Encrypted connection', 'Servers in many countries', 'Multiple devices', 'Apps for phone and desktop'],
-  other: ['Delivered instantly', 'Works with common tools', 'Support from our team', 'Refund review if faulty'],
+  other: ['Key shown in your Orders', 'Works with common tools', 'Support from our team', 'Refund review if faulty'],
 };
 const official = (l) => (l.official ? '<span class="badge" title="Sourced live at checkout">Live</span>' : '');
 function listingCard(l) {
@@ -131,95 +131,158 @@ function renderNav() {
 }
 
 // ---------- views ----------
+// ---------- shared wording (home, FAQ and product page use the same lines) ----------
+const COPY = {
+  report: (d) => `Open the order in Orders and press "Report a problem" within ${d} days. We review it and refund approved reports to your wallet.`,
+  deliveryOwn: 'Reserved from our stock and shown in Orders as soon as payment completes.',
+  deliveryLive: 'Bought from our supplier when you pay, usually within seconds. If the supplier cannot deliver, the full amount returns to your wallet.',
+  soldOut: 'Sold out. You can still compare the details. Purchase opens when stock returns.',
+};
+const skel = (w = '3ch') => `<span class="sk" style="width:${w}" aria-hidden="true"></span><span class="sr">Loading</span>`;
+const failChip = (what) => `<span class="failchip">Could not load ${esc(what)} <button class="link" data-act="reloadhome">Retry</button></span>`;
+const plansWord = (n) => `${num(n)} ${n === 1 ? 'plan' : 'plans'}`;
+
 async function viewHome() {
   const SE = state.config.sellersEnabled, shop = esc(state.config.siteName || 'our store');
-  const [stats, all, sellers, prov] = await Promise.all([api('/api/public-stats'), api('/api/listings?sort=popular'), SE ? api('/api/top-sellers') : { sellers: [] }, api('/api/providers')]);
   const cats = Object.entries(state.config.categories);
-  const counts = {}; all.listings.forEach((l) => (counts[l.category] = (counts[l.category] || 0) + 1));
   $('#app').innerHTML = `
-  <section class="hero"><div class="floor" aria-hidden="true"></div><div class="wrap">
-    <div>
+  <section class="hero"><div class="wrap">
+    <div class="hero-copy">
       <span class="label eyebrow">${SE ? 'Proxy and VPN key marketplace' : 'Proxy and VPN key store'}</span>
-      ${SE ? '<h1>Buy proxy access keys from sellers you can <em>trust</em>.</h1>' : '<h1>Premium proxy and VPN keys, <em>delivered</em> in seconds.</h1>'}
-      <p class="lead">${SE ? 'Compare plans from independent sellers and official providers, pay from your wallet, and get the key in your account the moment you check out.' : 'Residential, datacenter, mobile, ISP and VPN plans for the top providers. Pay from your wallet and get your key the moment you check out.'}</p>
+      <h1>Compare proxy and VPN <em>plans</em></h1>
+      <p class="lead">Residential, datacenter, mobile, ISP and VPN plans from the providers you know. See what is in stock and the total price before you add money.</p>
+      <div class="avail" id="h-avail" aria-live="polite">${skel('16ch')}</div>
+      <div class="hero-actions"><a class="btn lg" href="#/browse">Browse plans</a></div>
       <form class="search" data-form="hero-search" role="search">
         <select name="cat" aria-label="Category"><option value="">All</option>${cats.map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
-        <input name="q" placeholder="Search a provider, plan or location..." aria-label="Search" autocomplete="off">
-        <button class="btn">Search</button>
+        <input name="q" placeholder="Search a provider, plan or location" aria-label="Search plans" autocomplete="off">
+        <button class="btn ghost">Search</button>
       </form>
-      <div class="quick"><span class="label" style="align-self:center;margin-right:4px">Popular</span>
-        <a class="c-residential" href="#/browse?cat=residential">Residential</a><a class="c-isp" href="#/browse?cat=isp">Static ISP</a><a class="c-mobile" href="#/browse?cat=mobile">Mobile 4G/5G</a><a class="c-vpn" href="#/browse?cat=vpn">VPN</a><a class="c-datacenter" href="#/browse?sort=price_asc">Cheapest</a></div>
+      <div class="quick"><span class="label" style="align-self:center;margin-right:4px">Jump to</span>
+        ${cats.filter(([k]) => k !== 'other').map(([k, v]) => `<a class="c-${k}" href="#/browse?cat=${k}">${esc(v)}</a>`).join('')}</div>
     </div>
-    <div class="stage" id="stage">
-      <div class="globe" id="globe"></div>
-      <div class="float f1 c-residential" data-depth="26"><div class="fc"><span class="t"><i></i>Residential</span><b>RES-7F2A-91C0</b><span>Delivered · Mumbai</span></div></div>
-      <div class="float f2 c-vpn" data-depth="40"><div class="fc"><span class="t"><i></i>VPN</span><b>${num(stats.keysSold)} keys</b><span>delivered so far</span></div></div>
-      <div class="float f3 c-isp" data-depth="18"><div class="fc"><span class="t"><i></i>Static ISP</span><b>${stats.providers} providers</b><span>${num(stats.inStock)} keys in stock</span></div></div>
-      <span class="tag3d">drag the globe</span>
+    <div class="stage" id="stage" aria-hidden="true">
+      <div class="globe" id="globe">${GLOBE_FALLBACK}</div>
+      <div class="float f1 c-residential" data-depth="26"><div class="fc"><span class="t">Example delivery</span><b>RES-7F2A-91C0</b><span>How a key appears in Orders</span></div></div>
+      <div class="float f2 c-vpn" data-depth="40"><div class="fc"><span class="t">Catalogue</span><b id="f-plans">${skel('8ch')}</b><span id="f-avail">&nbsp;</span></div></div>
+      <div class="float f3 c-isp" data-depth="18"><div class="fc"><span class="t">Providers</span><b id="f-prov">${skel('6ch')}</b><span>compared side by side</span></div></div>
+      <span class="tag3d" id="drag-hint">Drag the globe</span>
     </div>
   </div></section>
-  <div class="strip"><div class="wrap">
-    <div class="cell"><span class="label">Active listings</span><div class="num">${num(stats.listings)}</div></div>
-    <div class="cell"><span class="label">Keys in stock</span><div class="num">${num(stats.inStock)}</div></div>
-    <div class="cell"><span class="label">Keys delivered</span><div class="num">${num(stats.keysSold)}</div></div>
-    <div class="cell"><span class="label">${SE ? 'Verified sellers' : 'Providers'}</span><div class="num">${num(SE ? stats.sellers : stats.providers)}</div></div>
+  <div class="strip"><div class="wrap" id="h-strip">
+    ${['Plans listed', 'Available now', 'Providers', 'Categories'].map((t) => `<div class="cell"><span class="label">${t}</span><div class="num">${skel('2.2ch')}</div></div>`).join('')}
   </div></div>
-  ${prov.providers.length ? `<div class="marquee" aria-label="Providers"><div class="track">${[0, 1].map(() => prov.providers.map((p, i) => `<a class="c-${['residential', 'datacenter', 'mobile', 'isp', 'socks5', 'vpn', 'other'][i % 7]}" href="#/browse?provider=${encodeURIComponent(p.provider)}"><em>${esc(Art.initials(p.provider))}</em>${esc(p.provider)}</a>`).join('')).join('')}</div></div>` : ''}
-  ${prov.providers.length ? `<section class="s"><div class="wrap">
-    <div class="s-head rv"><div><span class="label">Providers</span><h2>Shop by provider</h2></div><a class="btn ghost" href="#/browse">All listings</a></div>
-    <div class="brands rv">${prov.providers.slice(0, 12).map((p) => `<a class="brand tilt" data-tilt="10" href="#/browse?provider=${encodeURIComponent(p.provider)}"><i class="glare"></i>${Art.cover(p.provider, 'other')}
-      <div class="bt"><b>${esc(p.provider)}</b><span>${p.listings} plans · from ${inr(p.from_paise)}</span></div></a>`).join('')}</div>
-  </div></section>` : ''}
-  <section class="s" style="padding-top:0"><div class="wrap">
-    <div class="s-head rv"><div><span class="label">Categories</span><h2>Find the right kind of proxy</h2></div></div>
-    <div class="cats rv">${cats.map(([k, v]) => `<a class="cattile tilt c-${k}" data-tilt="12" href="#/browse?cat=${k}"><i class="glare"></i>${icon(k)}<div><b>${esc(v)}</b><span>${counts[k] || 0}+ listings</span></div></a>`).join('')}</div>
+  <div id="h-marquee"></div>
+  <section class="s" id="h-prov-sec"><div class="wrap">
+    <div class="s-head"><div><span class="label">Providers</span><h2>Compare by provider</h2></div><a class="btn ghost" href="#/browse">All plans</a></div>
+    <div class="brands" id="h-prov">${'<div class="skel" style="height:170px"></div>'.repeat(5)}</div>
   </div></section>
   <section class="s" style="padding-top:0"><div class="wrap">
-    <div class="s-head rv"><div><span class="label">Best sellers</span><h2>What buyers are choosing</h2></div><a class="btn ghost" href="#/browse">View all listings</a></div>
-    ${all.listings.length ? `<div class="grid rv">${all.listings.slice(0, 8).map(listingCard).join('')}</div>` : emptyStore()}
+    <div class="s-head rv"><div><span class="label">Categories</span><h2>Find the right kind of plan</h2></div></div>
+    <div class="cats" id="h-cats">${cats.map(([k, v]) => `<a class="cattile c-${k}" href="#/browse?cat=${k}">${icon(k)}<div><b>${esc(v)}</b><span data-cat-count="${k}">${skel('9ch')}</span></div></a>`).join('')}</div>
+  </div></section>
+  <section class="s" style="padding-top:0"><div class="wrap" id="h-plans">
+    <div class="s-head"><div><span class="label" id="h-plans-label">Plans</span><h2 id="h-plans-title">Explore plans</h2></div><a class="btn ghost" href="#/browse">Browse plans</a></div>
+    <div class="grid">${'<div class="skel"></div>'.repeat(4)}</div>
   </div></section>
   <section class="s band"><div class="wrap">
-    <div class="s-head rv"><div><span class="label">How it works</span><h2>From wallet to working proxy in three steps</h2></div></div>
-    <div class="steps">
-      <div class="step"><span class="n">01</span><h3>Fund your wallet</h3><p>Add money by UPI. We confirm the transfer and credit your wallet, usually within minutes.</p></div>
-      <div class="step"><span class="n">02</span><h3>Pick a plan</h3><p>Compare provider, price, stock and reviews. Every review comes from a real purchase.</p></div>
-      <div class="step"><span class="n">03</span><h3>Redeem the key</h3><p>The key appears in your orders as soon as you pay. Not working? Report it within ${state.config.disputeDays} days and we will make it right.</p></div>
+    <div class="s-head rv"><div><span class="label">How it works</span><h2>Check first, pay only when you are ready</h2></div></div>
+    <div class="steps four">
+      <div class="step"><span class="n">01</span><h3>Choose a plan</h3><p>Filter by category or provider and open any plan to read its details.</p></div>
+      <div class="step"><span class="n">02</span><h3>Check stock and total</h3><p>Each plan shows how many are in stock and the total for your quantity. Sold-out plans cannot be bought.</p></div>
+      <div class="step"><span class="n">03</span><h3>Fund your wallet if needed</h3><p>Only if your balance is short. Pay by UPI and submit the transaction ID. We credit it after checking the transfer.</p></div>
+      <div class="step"><span class="n">04</span><h3>Get your key</h3><p>Your key appears in Orders. If it does not work, report it within ${state.config.disputeDays} days.</p></div>
     </div>
   </div></section>
-  ${SE ? `  <section class="s"><div class="wrap">
-    <div class="s-head rv"><div><span class="label">Sellers</span><h2>Top shops this month</h2></div></div>
-    <div class="sellers rv">${sellers.sellers.map((s) => `<a class="seller tilt" data-tilt="7" href="#/s/${s.id}"><i class="glare"></i><div class="avatar">${initial(s.shop_name)}</div>
-      <div><b>${esc(s.shop_name)}</b><p>${esc(s.bio)}</p><div class="kv"><span><b>${num(s.sold)}</b> sold</span><span><b>${s.listings}</b> listings</span><span>${s.rating ? '<b>' + s.rating.toFixed(1) + '</b> rating' : 'new'}</span></div></div></a>`).join('')}</div>
-  </div></section>
-` : ''}
-  <section class="s" style="padding-top:0"><div class="wrap">
+  <section class="s"><div class="wrap">
     <div class="trust rv">
-      <div>${icon('wallet')}<h4>Wallet checkout</h4><p>One balance for every seller. No card details shared with anyone.</p></div>
-      <div>${icon('shield')}${SE ? '<h4>Approved sellers only</h4><p>Every shop is reviewed before it can list a single key.</p>' : `<h4>Sold by ${shop}</h4><p>Every plan is sourced, stocked and supported by us. No middlemen.</p>`}</div>
-      <div>${icon('star')}<h4>Verified reviews</h4><p>Only buyers who purchased a listing can rate it.</p></div>
-      <div>${icon('check')}<h4>Refund protection</h4><p>Report a dead key within ${state.config.disputeDays} days. Approved claims go back to your wallet.</p></div>
+      <div>${icon('shield')}${SE ? '<h4>Approved sellers only</h4><p>Every shop is reviewed before it can list a single key.</p>' : `<h4>Sold by ${shop}</h4><p>We stock, sell and support every plan on this site ourselves.</p>`}</div>
+      <div>${icon('check')}<h4>Stock shown up front</h4><p>Plans that are sold out say so, and the buy button stays off.</p></div>
+      <div>${icon('star')}<h4>Verified reviews</h4><p>Only buyers who purchased a plan can rate it.</p></div>
+      <div>${icon('wallet')}<h4>Problem reports</h4><p>Report a faulty key within ${state.config.disputeDays} days. Approved reports are refunded to your wallet.</p></div>
     </div>
   </div></section>
   <section class="s" style="padding-top:0"><div class="wrap"><div class="cta rv">
-    ${SE ? `<div><span class="label">For sellers</span><h2 style="margin-top:14px">Sell your proxy keys to a ready audience.</h2><p class="note" style="margin:10px 0 0;position:relative">Flat ${state.config.commissionPct}% fee. No listing or monthly charges.</p></div>
-    <a class="btn lg" href="#/sell">Open your shop</a>` : `<div><span class="label">Ready when you are</span><h2 style="margin-top:14px">Pick a plan and start in under a minute.</h2><p class="note" style="margin:10px 0 0;position:relative">Top up once, buy any plan, keys land in your account instantly.</p></div>
-    <a class="btn lg" href="#/browse">Browse all plans</a>`}
+    ${SE ? `<div><span class="label">For sellers</span><h2 style="margin-top:14px">Sell your proxy keys to a ready audience.</h2><p class="note" style="margin:10px 0 0">Flat ${state.config.commissionPct}% fee. No listing or monthly charges.</p></div>
+    <a class="btn lg" href="#/sell">Open your shop</a>` : `<div><span class="label">Compare before you pay</span><h2 style="margin-top:14px">See every plan, price and stock level in one place.</h2></div>
+    <a class="btn lg" href="#/browse">Browse plans</a>`}
   </div></div></section>
   <section class="s" id="faq" style="padding-top:0"><div class="wrap" style="max-width:860px">
     <div class="s-head rv"><div><span class="label">FAQ</span><h2>Questions, answered</h2></div></div>
-    <details><summary>How do I add money to my wallet?</summary><p>Open Wallet, enter an amount, pay it by UPI using the details shown, and submit the transaction ID. An admin verifies the transfer and credits your balance.</p></details>
-    <details><summary>When do I get my key?</summary><p>Immediately. Paying from your wallet reserves the keys and shows them in Orders in the same second. Official listings are fulfilled live by our supplier, which usually takes a few seconds.</p></details>
-    <details><summary>What if a key does not work?</summary><p>Open the order and press "Report a problem" within ${state.config.disputeDays} days. We review it and refund your wallet if the key is faulty.</p></details>
-    <details><summary>What does "Live" mean?</summary><p>Live plans are sourced the moment you check out, so stock and price are checked in real time. If a plan cannot be delivered, you are refunded automatically.</p></details>
-    ${SE ? `<details><summary>How do sellers get paid?</summary><p>Each sale credits the seller's balance, minus the ${state.config.commissionPct}% fee. Sellers request a payout to UPI or bank and an admin processes it.</p></details>` : `<details><summary>Who sells these plans?</summary><p>${shop} sells every plan directly. Keys are delivered to your account and we handle support and refunds.</p></details>`}
-    <details><summary>Are provider names affiliated with this marketplace?</summary><p>No. Provider names describe what a plan gives access to. All trademarks belong to their owners.</p></details>
+    <details><summary>How do I know a plan is in stock?</summary><p>Every plan card and product page shows its stock. Sold-out plans are marked "Sold out" and cannot be bought. You can still read their details and compare prices.</p></details>
+    <details><summary>Who sells these plans?</summary><p>${SE ? 'Each plan shows its seller on the product page. Sellers are approved before they can list.' : `${shop} sells every plan directly. Provider names describe which service a key is for.`}</p></details>
+    <details><summary>How is my key delivered?</summary><p>Plans from our own stock: ${COPY.deliveryOwn.toLowerCase()} Plans marked "Live": ${COPY.deliveryLive.charAt(0).toLowerCase() + COPY.deliveryLive.slice(1)}</p></details>
+    <details><summary>What if a key does not work?</summary><p>${COPY.report(state.config.disputeDays)}</p></details>
+    <details><summary>How do I add money to my wallet?</summary><p>Only add money once you have found a plan in stock. Open Wallet, pay by UPI using the details shown, and submit the transaction ID. We credit your balance after checking the transfer.</p></details>
+    <details><summary>Are provider names affiliated with this store?</summary><p>No. Provider names describe what a plan gives access to. All trademarks belong to their owners.</p></details>
   </div></section>`;
-  const g = $('#globe'); if (g && window.Globe) stopGlobe = window.Globe.mount(g);
+
+  // Globe: static fallback stays until WebGL is drawing; the drag hint appears only when the globe can be dragged.
+  const g = $('#globe');
+  if (g && window.Globe) stopGlobe = window.Globe.mount(g, () => { $('#stage')?.classList.add('ready'); });
   initParallax();
+  loadHomeData();
 }
+async function loadHomeData() {
+  const SE = state.config.sellersEnabled;
+  const summaryP = api('/api/catalog-summary');
+  const provP = api('/api/providers');
+  // 1. availability + category counts (same published catalogue as Browse)
+  summaryP.then((d) => {
+    const t = d.totals;
+    let msg;
+    if (t.plans === 0) msg = '<b>No plans are listed yet.</b> Check back soon.';
+    else if (t.available === 0) msg = `<b>All ${plansWord(t.plans)} are sold out right now.</b> You can still compare providers, prices and details.`;
+    else msg = `<b>${num(t.available)} of ${plansWord(t.plans)} in stock now</b> across ${num(d.providers)} providers.`;
+    $('#h-avail') && ($('#h-avail').className = 'avail ' + (t.plans === 0 ? 'none' : t.available === 0 ? 'out' : 'ok'), $('#h-avail').innerHTML = msg);
+    $('#f-plans') && ($('#f-plans').textContent = plansWord(t.plans));
+    $('#f-avail') && ($('#f-avail').textContent = t.available ? `${num(t.available)} in stock` : 'all sold out');
+    $('#f-prov') && ($('#f-prov').textContent = `${num(d.providers)} providers`);
+    const cells = [['Plans listed', t.plans], ['Available now', t.available], ['Providers', d.providers],
+      d.completedOrders > 0 ? ['Orders completed', d.completedOrders] : ['Categories', Object.values(d.categories).filter((c) => c.plans > 0).length]];
+    $('#h-strip') && ($('#h-strip').innerHTML = cells.map(([k, v]) => `<div class="cell"><span class="label">${k}</span><div class="num">${num(v)}</div></div>`).join(''));
+    for (const [k, c] of Object.entries(d.categories)) {
+      const el = document.querySelector(`[data-cat-count="${k}"]`); if (!el) continue;
+      el.textContent = c.plans === 0 ? 'No plans yet' : `${plansWord(c.plans)} · ${c.available ? num(c.available) + ' in stock' : 'sold out'}`;
+    }
+    // 2. plans grid: ranking only when completed sales exist
+    const ranked = d.completedOrders > 0;
+    $('#h-plans-label') && ($('#h-plans-label').textContent = ranked ? 'Best sellers' : 'Plans');
+    $('#h-plans-title') && ($('#h-plans-title').textContent = ranked ? 'What buyers are choosing' : 'Explore plans');
+    return api('/api/listings?sort=' + (ranked ? 'popular' : 'newest')).then((r) => {
+      const grid = $('#h-plans .grid'); if (!grid) return;
+      if (!r.listings.length) { grid.outerHTML = emptyStore(); return; }
+      grid.innerHTML = r.listings.slice(0, 8).map(listingCard).join('');
+      initTilt(grid);
+    }).catch(() => { const grid = $('#h-plans .grid'); if (grid) grid.innerHTML = `<div class="empty" style="grid-column:1/-1">${failChip('plans')}</div>`; });
+  }).catch(() => {
+    $('#h-avail') && ($('#h-avail').className = 'avail err', $('#h-avail').innerHTML = failChip('availability'));
+    ['#f-plans', '#f-prov'].forEach((s) => { const e = $(s); if (e) e.textContent = '—'; });
+    $('#h-strip') && ($('#h-strip').innerHTML = `<div class="cell" style="grid-column:1/-1">${failChip('catalogue numbers')}</div>`);
+    $$('[data-cat-count]').forEach((el) => (el.textContent = 'Counts unavailable'));
+    const grid = $('#h-plans .grid'); if (grid) grid.innerHTML = `<div class="empty" style="grid-column:1/-1">${failChip('plans')}</div>`;
+  });
+  // 3. providers (marquee + tiles)
+  provP.then(({ providers }) => {
+    if (!providers.length) { $('#h-prov-sec')?.remove(); return; }
+    $('#h-marquee') && ($('#h-marquee').innerHTML = `<div class="marquee" aria-label="Providers"><div class="track">${[0, 1].map(() => providers.map((p, i) => `<a class="c-${['residential', 'datacenter', 'mobile', 'isp', 'socks5', 'vpn', 'other'][i % 7]}" href="#/browse?provider=${encodeURIComponent(p.provider)}"${i >= 0 && !reduceMotion ? '' : ''}><em>${esc(Art.initials(p.provider))}</em>${esc(p.provider)}</a>`).join('')).join('')}</div></div>`);
+    const tiles = $('#h-prov'); if (!tiles) return;
+    tiles.innerHTML = providers.slice(0, 12).map((p) => `<a class="brand tilt" data-tilt="10" href="#/browse?provider=${encodeURIComponent(p.provider)}">${Art.cover(p.provider, 'other')}
+      <div class="bt"><b>${esc(p.provider)}</b><span>${plansWord(Number(p.listings))} · from ${inr(p.from_paise)}</span></div></a>`).join('');
+    initTilt(tiles);
+  }).catch(() => { const t = $('#h-prov'); if (t) t.innerHTML = `<div class="empty" style="grid-column:1/-1">${failChip('providers')}</div>`; });
+  if (SE) { /* seller section intentionally omitted from the redesigned homepage */ }
+}
+const GLOBE_FALLBACK = `<svg class="globe-fallback" viewBox="0 0 200 200" aria-hidden="true">
+  <circle cx="100" cy="100" r="78" fill="#1d2a73" stroke="#fffdf8" stroke-opacity=".35"/>
+  ${[-56, -28, 0, 28, 56].map((y) => `<ellipse cx="100" cy="${100 + y}" rx="${Math.sqrt(78 * 78 - y * y).toFixed(1)}" ry="${(Math.sqrt(78 * 78 - y * y) * 0.18).toFixed(1)}" fill="none" stroke="#fffdf8" stroke-opacity=".22"/>`).join('')}
+  ${[0, 26, 50, 68].map((rx) => `<ellipse cx="100" cy="100" rx="${rx}" ry="78" fill="none" stroke="#fffdf8" stroke-opacity=".22"/>`).join('')}
+  <path d="M58 92 Q100 40 146 84" fill="none" stroke="#ffc21e" stroke-width="2"/><path d="M70 130 Q110 96 150 120" fill="none" stroke="#17b9c6" stroke-width="2"/>
+  ${[[58, 92], [146, 84], [70, 130], [150, 120], [104, 70]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.6" fill="#ffc21e" stroke="#141414"/>`).join('')}
+</svg>`;
 function emptyStore() {
   const admin = state.user && state.user.isAdmin;
-  return `<div class="empty rv"><h3>${admin ? 'Your store has no products yet' : 'New plans are on the way'}</h3>
+  return `<div class="empty"><h3>${admin ? 'Your store has no products yet' : 'New plans are on the way'}</h3>
     <p style="margin:0 auto 18px;max-width:520px">${admin ? 'Add your first product, load the starter catalog, or sync your supplier. Products appear here as soon as they are active.' : 'We are stocking the shelves. Check back shortly.'}</p>
     ${admin ? '<div class="acts" style="justify-content:center"><a class="btn" href="#/admin" data-act="goproducts">Open Admin → Products</a></div>' : ''}</div>`;
 }
@@ -246,7 +309,7 @@ async function viewBrowse() {
   const f = { cat: q.get('cat') || '', provider: q.get('provider') || '', q: q.get('q') || '', sort: q.get('sort') || 'popular', instock: q.get('instock') === '1' };
   const cats = Object.entries(state.config.categories);
   let provs = []; try { provs = (await api('/api/providers')).providers; } catch { /* optional */ }
-  $('#app').innerHTML = `<div class="wrap page"><div class="crumbs"><a href="#/">Home</a> / Browse</div><h1>Browse keys</h1>
+  $('#app').innerHTML = `<div class="wrap page"><div class="crumbs"><a href="#/">Home</a> / Browse</div><h1>Browse plans</h1>
   <div class="browse">
     <aside class="filters" aria-label="Filters">
       <div class="grp"><span class="label">Category</span>
@@ -257,7 +320,7 @@ async function viewBrowse() {
     <div>
       <div class="bar"><form class="search" id="bsearch" role="search"><input name="q" placeholder="Search listings" value="${esc(f.q)}" aria-label="Search listings" autocomplete="off"><button class="btn">Search</button></form>
         <select id="sort" style="width:auto;min-width:180px" aria-label="Sort">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}" ${k === f.sort ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-      <div class="count" id="count"></div><div class="grid" id="results"></div>
+      <div class="count" id="count" aria-live="polite">${skel('14ch')}</div><div id="bnote"></div><div class="grid" id="results"></div>
       <div style="text-align:center;margin-top:24px"><button class="btn ghost" id="more" hidden>Load more</button></div>
     </div>
   </div></div>`;
@@ -272,18 +335,27 @@ async function viewBrowse() {
     const p = new URLSearchParams(); if (f.cat) p.set('cat', f.cat); if (f.provider) p.set('provider', f.provider); if (f.q) p.set('q', f.q); if (f.sort !== 'popular') p.set('sort', f.sort); if (f.instock) p.set('instock', '1');
     history.replaceState(null, '', '#/browse' + (p.toString() ? '?' + p : ''));
     const mine = ++seq;
-    if (!append) { shown = 0; $('#results').innerHTML = '<div class="skel"></div>'.repeat(4); }
+    if (!append) { shown = 0; $('#count').innerHTML = skel('14ch'); $('#bnote').innerHTML = ''; $('#results').innerHTML = '<div class="skel"></div>'.repeat(4); $('#more').hidden = true; }
     try {
       const a = new URLSearchParams(p); a.set('sort', f.sort); a.set('offset', shown);
-      const { listings, more } = await api('/api/listings?' + a);
+      const res = await api('/api/listings?' + a); const { listings, more } = res;
       if (mine !== seq) return;
       shown += listings.length;
-      $('#count').textContent = `${shown}${more ? '+' : ''} ${shown === 1 ? 'result' : 'results'}`;
+      const t = res.totals;
+      // Totals ignore the "In stock only" toggle, so they always match the homepage category counts.
+      $('#count').innerHTML = t.plans === 0 ? 'No plans match' : `<b>${plansWord(t.plans)}</b> · ${t.available ? `${num(t.available)} in stock` : 'all sold out'}${f.instock ? ` · showing ${num(shown)}${more ? '+' : ''} in stock` : ''}`;
+      if (!append) $('#bnote').innerHTML = t.plans > 0 && t.available === 0 ? `<div class="callout" style="margin:0 0 16px">Every plan here is sold out right now. You can still open them to compare details and prices. Buying is turned off until stock returns.</div>` : '';
       const html = listings.map(listingCard).join('');
-      if (append) $('#results').insertAdjacentHTML('beforeend', html); else $('#results').innerHTML = html || '<div class="empty" style="grid-column:1/-1">No listings match. Try another category, provider or search.</div>';
+      if (append) $('#results').insertAdjacentHTML('beforeend', html);
+      else $('#results').innerHTML = html || `<div class="empty" style="grid-column:1/-1">${f.instock && t.plans ? 'None of these plans are in stock right now. Turn off "In stock only" to compare them anyway.' : 'No plans match. Try another category, provider or search.'}</div>`;
       $('#more').hidden = !more;
       initTilt($('#results'));
-    } catch (e) { if (mine === seq) $('#results').innerHTML = `<div class="empty" style="grid-column:1/-1">${esc(e.message)}</div>`; }
+    } catch (e) {
+      if (mine !== seq) return;
+      $('#count').innerHTML = '<span class="failchip">Could not load plans</span>';
+      $('#results').innerHTML = `<div class="empty" style="grid-column:1/-1"><p>${esc(e.message)}</p><button class="btn ghost" id="bretry">Try again</button></div>`;
+      $('#bretry').addEventListener('click', () => load());
+    }
   }
   $$('.opt[data-cat]').forEach((b) => b.addEventListener('click', () => { f.cat = b.dataset.cat; load(); }));
   $$('.opt[data-prov]').forEach((b) => b.addEventListener('click', () => { f.provider = b.dataset.prov; load(); }));
@@ -303,41 +375,56 @@ async function viewListing(id) {
       <label>Country code (2 to 3 letters)</label><input id="o-code" maxlength="3" placeholder="e.g. US" autocomplete="off">
       <div class="two"><div><label>Country ID</label><input id="o-cid" type="number" min="1" placeholder="IPv4 country"></div><div><label>IPv4 type</label><input id="o-type" maxlength="20" placeholder="type"></div></div>
       <div class="two"><div><label>Traffic (GB)</label><input id="o-gb" type="number" min="0" step="any" placeholder="optional"></div><div><label>Proxy ID</label><input id="o-pid" type="number" min="1" placeholder="elusive"></div></div></details>` : '';
+  const SE = state.config.sellersEnabled, days = state.config.disputeDays;
+  const sellerName = SE ? seller.shop_name : state.config.siteName;
+  const delivery = l.official ? COPY.deliveryLive : COPY.deliveryOwn;
+  const buyable = active && !out && !own;
+  const walletNote = () => {
+    if (!u) return `<div class="note">Log in to buy. ${esc(delivery)}</div>`;
+    return `<div class="note" id="walletnote"></div>`;
+  };
   $('#app').innerHTML = `<div class="wrap page"><div class="crumbs"><a href="#/">Home</a> / <a href="#/browse?cat=${l.category}">${esc(catName(l.category))}</a> / ${esc(l.title)}</div>
   <div class="detail c-${esc(l.category)}"><div>
     <div class="hero-art">${pic(l)}</div>
     <span class="cat" style="margin-top:22px">${icon(l.category)}${esc(catName(l.category))}${l.provider ? ' · ' + esc(l.provider) : ''}</span>
     <h1>${esc(l.title)} ${official(l)}</h1>
-    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">${rating(l.rating, l.reviews)}<span class="mono" style="font-size:12px;color:var(--mute)">${num(l.sold)} sold</span>${stockLabel(l.stock)}</div>
+    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">${rating(l.rating, l.reviews)}${l.sold ? `<span class="mono" style="font-size:12px;color:var(--mute)">${num(l.sold)} sold</span>` : ''}${stockLabel(l.stock)}</div>
     <p class="desc" style="margin-top:20px">${esc(l.description) || 'No description provided.'}</p>
-    <div class="facts"><div><span class="label">Price per key</span><b>${inr(l.price_paise)}</b></div><div><span class="label">Delivery</span><b>${l.official ? 'Seconds' : 'Instant'}</b></div><div><span class="label">Protection</span><b>${state.config.disputeDays}-day refund review</b></div></div>
-    ${state.config.sellersEnabled ? `    <a class="seller tilt" data-tilt="5" href="#/s/${seller.id}" style="margin-bottom:34px"><i class="glare"></i><div class="avatar">${initial(seller.shop_name)}</div>
-      <div><span class="label">Sold by</span><div style="font-weight:600;font-size:17px;margin-top:6px">${esc(seller.shop_name)}</div><p>${esc(seller.bio)}</p>
-      <div class="kv"><span><b>${num(seller.sold)}</b> keys sold</span><span>${seller.rating ? '<b>' + seller.rating.toFixed(1) + '</b> avg rating' : 'new seller'}</span></div></div></a>` : `<div class="seller" style="margin-bottom:34px"><div class="avatar">${initial(state.config.siteName)}</div>
-      <div><span class="label">Sold and supported by</span><div style="font-weight:600;font-size:17px;margin-top:6px">${esc(state.config.siteName)}</div><p>Instant delivery to your account, ${state.config.disputeDays}-day problem reporting and wallet refunds.</p>
-      <div class="kv"><span><b>${num(l.sold)}</b> sold</span><span>${l.rating ? '<b>' + l.rating.toFixed(1) + '</b> rating' : 'new plan'}</span></div></div></div>`}
+    <div class="facts"><div><span class="label">Price per key</span><b>${inr(l.price_paise)}</b></div>
+      <div><span class="label">Availability</span><b>${!active ? 'Unavailable' : out ? 'Sold out' : `${num(l.stock)} in stock`}</b></div>
+      <div><span class="label">If a key fails</span><b>Report within ${days} days</b></div></div>
+    <div class="dlv">
+      <div><span class="label">Seller</span><b>${SE ? `<a class="link" href="#/s/${seller.id}">${esc(sellerName)}</a>` : esc(sellerName)}</b><p>${SE ? esc(seller.bio || 'Approved seller.') : 'We stock, sell and support this plan ourselves.'}</p></div>
+      <div><span class="label">Delivery method</span><b>${l.official ? 'Live from our supplier' : 'From our stock'}</b><p>${buyable ? '' : 'When back in stock: '}${esc(delivery)}</p></div>
+      <div><span class="label">If a key does not work</span><b>Report a problem</b><p>${esc(COPY.report(days))}</p></div>
+    </div>
     <div class="info2">
       <div class="infobox"><span class="label">What you get</span><ul class="ticks">${(FEATURES[l.category] || FEATURES.other).map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
         <p class="note" style="margin:10px 0 0">Typical for ${esc(catName(l.category))} plans. The description above lists this plan's exact limits.</p></div>
-      <div class="infobox"><span class="label">How to use your key</span><ol class="howto"><li>Pay from your wallet. The key appears in <b>Orders</b> right away.</li>
-        <li>Copy the key or login details.</li><li>Open ${l.provider ? esc(l.provider) + "'s" : "the provider's"} app or dashboard and redeem it.</li>
-        <li>Not working? Press <b>Report a problem</b> within ${state.config.disputeDays} days.</li></ol></div>
+      <div class="infobox"><span class="label">${buyable ? 'How to use your key' : 'Buying this plan'}</span>${buyable ? `<ol class="howto"><li>Check the total for your quantity on the right.</li>
+        <li>Buy with your wallet. ${l.official ? 'We buy it from our supplier right away.' : 'The key is reserved from our stock.'}</li>
+        <li>Copy the key from <b>Orders</b> and redeem it in ${l.provider ? esc(l.provider) + "'s" : "the provider's"} app or dashboard.</li>
+        <li>Not working? Press <b>Report a problem</b> on the order within ${days} days.</li></ol>`
+        : `<p style="margin:14px 0 0">${!active ? 'This plan is not for sale right now.' : own ? 'This is your own listing.' : esc(COPY.soldOut)}</p><p class="note">Compare it with <a class="link" href="#/browse?cat=${l.category}&instock=1">${esc(catName(l.category))} plans in stock</a>.</p>`}</div>
     </div>
     <h2 style="font-size:30px">Reviews</h2>
     <div class="reviews">${reviews.length ? reviews.map((r) => `<div class="review">${stars(r.rating)}<span class="who">${esc(r.name)} · ${esc(ago(r.created_at))}</span>${r.body ? `<p>${esc(r.body)}</p>` : ''}</div>`).join('') : '<div class="empty" style="margin-top:14px">No reviews yet.</div>'}</div>
   </div>
   <aside class="buybox">
-    <div class="keycard-wrap"><div class="keycard tilt" data-tilt="16"><i class="glare"></i>
-      <div class="row"><span class="label" style="color:var(--dim)">${esc(l.provider || catName(l.category))} key</span>${icon(l.category)}</div>
+    <div class="keycard-wrap"><div class="keycard tilt" data-tilt="16">
+      <div class="row"><span class="label">${esc(l.provider || catName(l.category))} key</span>${icon(l.category)}</div>
       <div class="row"><span class="code">XXXX-XXXXX-XXXXX</span></div></div></div>
-    <div class="sum"><span class="label">Total</span><b id="total">${inr(l.price_paise)}</b></div>
-    ${active && !out && !own ? `<div><span class="label">Quantity</span><div class="qty" style="margin-top:8px"><button data-act="qty" data-d="-1" aria-label="Less">&minus;</button><input id="qty" type="number" min="1" max="${max}" value="1" aria-label="Quantity"><button data-act="qty" data-d="1" aria-label="More">+</button></div></div>
+    <div class="sum"><span class="label">${buyable ? 'Total' : 'Price per key'}</span><b id="total">${inr(l.price_paise)}</b></div>
+    ${buyable ? `<div><span class="label">Quantity · ${num(l.stock)} in stock</span><div class="qty" style="margin-top:8px"><button data-act="qty" data-d="-1" aria-label="Less">&minus;</button><input id="qty" type="number" min="1" max="${max}" value="1" aria-label="Quantity"><button data-act="qty" data-d="1" aria-label="More">+</button></div></div>
       ${options}
       <button class="btn lg block" data-act="purchase" data-id="${l.id}" data-price="${l.price_paise}" data-max="${max}" data-official="${l.official ? 1 : 0}">Buy with wallet</button>
-      <div class="note">${u ? `Wallet balance <b class="mono" style="color:var(--text)">${inr(u.balance)}</b>. <a class="link" href="#/wallet">Add funds</a>` : 'Log in to buy. Keys are delivered instantly.'}</div>`
-      : `<button class="btn lg block" disabled>${own ? 'This is your listing' : !active ? 'Unavailable' : 'Out of stock'}</button>`}
-    <div class="note">${l.official ? 'Live plan: sourced the moment you pay. If it cannot be delivered you are refunded automatically.' : state.config.sellersEnabled ? `Seller fee ${state.config.commissionPct}% is paid by the seller. You pay the listed price.` : 'Price includes everything. No hidden fees.'}</div>
+      ${walletNote()}`
+      : `<div class="soldout" role="status">${!active ? 'This plan is unavailable.' : own ? 'You cannot buy your own listing.' : esc(COPY.soldOut)}</div>
+      <button class="btn lg block" disabled aria-disabled="true">${own ? 'This is your listing' : !active ? 'Unavailable' : 'Sold out'}</button>
+      <a class="btn ghost block" href="#/browse?cat=${l.category}&instock=1">See ${esc(catName(l.category))} plans in stock</a>`}
+    <div class="note">${buyable ? esc(l.official ? 'Live plan. Price and stock are checked again when you pay.' : 'The price shown is the total you pay. No extra fees.') : 'No payment is taken for sold-out plans.'}</div>
   </aside></div></div>`;
+  updateTotal();
   $('#qty')?.addEventListener('input', updateTotal);
   if (l.provider) {
     try {
@@ -350,7 +437,12 @@ async function viewListing(id) {
 function updateTotal() {
   const b = $('[data-act="purchase"]'); if (!b) return;
   const q = Math.max(1, Math.min(Number(b.dataset.max), Number($('#qty').value) || 1));
-  $('#total').textContent = inr(q * Number(b.dataset.price));
+  const total = q * Number(b.dataset.price);
+  $('#total').textContent = inr(total);
+  const n = $('#walletnote'); if (!n || !state.user) return;
+  const bal = state.user.balance;
+  n.innerHTML = bal >= total ? `Your wallet balance <b class="mono">${inr(bal)}</b> covers this.`
+    : `Your wallet balance is <b class="mono">${inr(bal)}</b>. Add <b class="mono">${inr(total - bal)}</b> to buy. <a class="link" href="#/wallet">Add funds</a>`;
 }
 function readOptions() {
   const o = {}, v = (id) => ($('#' + id)?.value || '').trim();
@@ -608,6 +700,7 @@ document.addEventListener('click', async (e) => {
     switch (a) {
       case 'close': closeModal(); break;
       case 'reload': location.reload(); break;
+      case 'reloadhome': loadHomeData(); break;
       case 'burger': $('#menu').classList.toggle('open'); break;
       case 'login': authModal('login'); break;
       case 'signup': authModal('signup'); break;

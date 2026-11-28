@@ -3,6 +3,7 @@
 //   npm run seed
 // Every demo product belongs to the store itself (single-vendor). Logins created:
 //   buyer   demo@keyport.test   / demo12345   (wallet pre-loaded)
+process.env.AUTO_CATALOG = '0'; // the seed creates its own demo products
 const crypto = require('node:crypto');
 const { query, migrate } = require('../lib/db');
 const { hashPassword, houseIdP } = require('../lib/app');
