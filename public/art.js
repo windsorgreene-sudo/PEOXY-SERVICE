@@ -2,8 +2,8 @@
 // Generated cover art. Every provider/category gets a distinct, deterministic illustration (SVG, no external files).
 // These are original graphics, not brand logos. Providers are identified by name and monogram only.
 (function () {
-  const CAT = { residential: '#38d9ff', datacenter: '#7b8cff', mobile: '#ff6b8b', isp: '#ffb454', socks5: '#b8f04c', vpn: '#4cf0c4', other: '#c792ff' };
-  const PAL = ['#38d9ff', '#8b7bff', '#ff6b8b', '#ffb454', '#4cf0c4', '#b8f04c', '#c792ff', '#5bc8ff', '#ff8f6b'];
+  const CAT = { residential: '#3d6bff', datacenter: '#8a6bff', mobile: '#ff5a4e', isp: '#ffc21e', socks5: '#1fc47d', vpn: '#17b9c6', other: '#ff7ab6' };
+  const PAL = ['#3d6bff', '#ff5a4e', '#ffc21e', '#1fc47d', '#8a6bff', '#17b9c6', '#ff7ab6', '#ff8a3d'];
   const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let uid = 0;
@@ -54,17 +54,15 @@
     const id = 'c' + ++uid;
     const key = provider || label || category || 'x';
     const col = category && category !== 'other' && CAT[category] ? CAT[category] : PAL[hash(key) % PAL.length];
-    const c1 = col, c2 = '#ffffff';
+    const ink = '#141414';
     const mono = initials(provider || label);
-    const size = mono.length >= 3 ? 40 : 48;
+    const size = mono.length >= 3 ? 42 : 52;
     return `<svg class="cover" viewBox="0 0 320 120" preserveAspectRatio="xMinYMid slice" role="img" aria-label="${esc(provider || label || category)} artwork" xmlns="http://www.w3.org/2000/svg">
-      <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".30"/><stop offset=".55" stop-color="#0d1019"/><stop offset="1" stop-color="#090b12"/></linearGradient>
-      <radialGradient id="${id}g" cx=".82" cy=".6" r=".7"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>
-      <pattern id="${id}p" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" fill="none" stroke="#ffffff" stroke-opacity=".04"/></pattern></defs>
-      <rect width="320" height="120" fill="#0a0c14"/><rect width="320" height="120" fill="url(#${id})"/><rect width="320" height="120" fill="url(#${id}p)"/><rect width="320" height="120" fill="url(#${id}g)"/>
-      ${pattern(category, c1, c2)}
-      <text x="18" y="${58 + size / 3}" font-family="Inter,-apple-system,Segoe UI,Roboto,sans-serif" font-size="${size}" font-weight="800" letter-spacing="-2" fill="#ffffff">${esc(mono)}</text>
-      <rect x="18" y="96" width="30" height="3" rx="1.5" fill="${col}"/>
+      <defs><pattern id="${id}p" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="${ink}" fill-opacity=".16"/></pattern></defs>
+      <rect width="320" height="120" fill="${col}"/><rect width="320" height="120" fill="url(#${id}p)"/>
+      <g stroke-width="1.6">${pattern(category, ink, '#fffdf8')}</g>
+      <rect x="14" y="${60 - size / 2 - 6}" width="${mono.length * size * 0.62 + 18}" height="${size + 12}" rx="10" fill="#fffdf8" stroke="${ink}" stroke-width="2.5"/>
+      <text x="23" y="${60 + size / 3}" font-family="-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="${size}" font-weight="900" letter-spacing="-2" fill="${ink}">${esc(mono)}</text>
     </svg>`;
   }
   window.Art = { cover, initials };

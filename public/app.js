@@ -61,7 +61,7 @@ const ICON = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
 };
 const icon = (n, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n] || ICON.other}</svg>`;
-const starSvg = (fill) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="${fill ? '#ffc95c' : 'none'}" stroke="${fill ? '#ffc95c' : '#3d4560'}" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
+const starSvg = (fill) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="${fill ? '#ffc21e' : 'none'}" stroke="${fill ? '#141414' : '#b8b0a0'}" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
 const stars = (r) => `<span class="stars" role="img" aria-label="${r ?? 0} out of 5">${[1, 2, 3, 4, 5].map((i) => starSvg(r !== null && r !== undefined && r >= i - 0.5)).join('')}</span>`;
 const rating = (r, n) => (n ? `<span class="rate">${stars(r)} ${r.toFixed(1)} <span style="color:var(--mute)">(${n})</span></span>` : '<span class="rate" style="color:var(--mute)">No reviews yet</span>');
 const catName = (c) => state.config.categories[c] || c;
@@ -129,7 +129,7 @@ async function viewHome() {
   $('#app').innerHTML = `
   <section class="hero"><div class="floor" aria-hidden="true"></div><div class="wrap">
     <div>
-      <span class="label eyebrow">Proxy and VPN key marketplace</span>
+      <span class="label eyebrow">${SE ? 'Proxy and VPN key marketplace' : 'Proxy and VPN key store'}</span>
       ${SE ? '<h1>Buy proxy access keys from sellers you can <em>trust</em>.</h1>' : '<h1>Premium proxy and VPN keys, <em>delivered</em> in seconds.</h1>'}
       <p class="lead">${SE ? 'Compare plans from independent sellers and official providers, pay from your wallet, and get the key in your account the moment you check out.' : 'Residential, datacenter, mobile, ISP and VPN plans for the top providers. Pay from your wallet and get your key the moment you check out.'}</p>
       <form class="search" data-form="hero-search" role="search">
@@ -166,7 +166,7 @@ async function viewHome() {
   </div></section>
   <section class="s" style="padding-top:0"><div class="wrap">
     <div class="s-head rv"><div><span class="label">Best sellers</span><h2>What buyers are choosing</h2></div><a class="btn ghost" href="#/browse">View all listings</a></div>
-    <div class="grid rv">${all.listings.slice(0, 8).map(listingCard).join('')}</div>
+    ${all.listings.length ? `<div class="grid rv">${all.listings.slice(0, 8).map(listingCard).join('')}</div>` : emptyStore()}
   </div></section>
   <section class="s band"><div class="wrap">
     <div class="s-head rv"><div><span class="label">How it works</span><h2>From wallet to working proxy in three steps</h2></div></div>
@@ -206,6 +206,12 @@ async function viewHome() {
   </div></section>`;
   const g = $('#globe'); if (g && window.Globe) stopGlobe = window.Globe.mount(g);
   initParallax();
+}
+function emptyStore() {
+  const admin = state.user && state.user.isAdmin;
+  return `<div class="empty rv"><h3>${admin ? 'Your store has no products yet' : 'New plans are on the way'}</h3>
+    <p style="margin:0 auto 18px;max-width:520px">${admin ? 'Add your first product, load the starter catalog, or sync your supplier. Products appear here as soon as they are active.' : 'We are stocking the shelves. Check back shortly.'}</p>
+    ${admin ? '<div class="acts" style="justify-content:center"><a class="btn" href="#/admin" data-act="goproducts">Open Admin → Products</a></div>' : ''}</div>`;
 }
 function initParallax() {
   const stage = $('#stage'); if (!stage || reduceMotion || matchMedia('(hover: none)').matches) return;
@@ -461,10 +467,11 @@ async function viewAdmin() {
       <div class="kpi"><span class="label">Supplier margin</span><b>${inr(d.margin_paise)}</b></div><div class="kpi"><span class="label">Orders</span><b>${num(d.orderCount)}</b></div><div class="kpi"><span class="label">Keys in stock</span><b>${num(d.stock)}</b></div><div class="kpi"><span class="label">Customers</span><b>${num(d.users)}</b></div>${SE ? `<div class="kpi"><span class="label">Seller fees</span><b>${inr(d.fees_paise)}</b></div>` : ''}</div>
       <p class="note">Needs attention: ${d.stuckOrders} supplier orders, ${d.openDisputes} problem reports, ${d.pendingDeposits} deposits${SE ? `, ${d.pendingWithdrawals} payouts, ${d.pendingSellers} seller applications` : ''}.</p>
       <div class="acts" style="margin-top:18px"><button class="btn" data-act="newproduct">+ New product</button><button class="btn ghost" data-act="admtab" data-t="products">Manage products</button><button class="btn ghost" data-act="admtab" data-t="supplier">Supplier sync</button></div>`,
-    products: () => `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px"><p class="note" style="margin:0">Your own products use keys you upload. <b>Live</b> products come from the supplier sync and are fulfilled automatically.</p><button class="btn" data-act="newproduct">+ New product</button></div>
+    products: () => `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px"><p class="note" style="margin:0">Your own products use keys you upload. <b>Live</b> products come from the supplier sync and are fulfilled automatically.</p><div class="acts"><button class="btn ghost" data-act="starter">Load starter catalog</button><button class="btn" data-act="newproduct">+ New product</button></div></div>
+      ${prods.some((l) => !l.official && l.stock === 0 && l.status === 'active') ? '<div class="callout" style="margin:0 0 16px">Some active products have <b>0 keys</b>, so customers see them as out of stock. Use <b>Add keys</b> to start selling them.</div>' : ''}
       ${prods.length ? `<div class="tw"><table><thead><tr><th>Product</th><th>Type</th><th>Price</th><th>Stock</th><th>Sold</th><th>Status</th><th></th></tr></thead><tbody>${prods.map((l) => `<tr><td class="wrapc"><a href="#/l/${l.id}"><b>${esc(l.title)}</b></a><div class="note">${esc(catName(l.category))}${l.provider ? ' · ' + esc(l.provider) : ''}</div></td>
         <td>${l.official ? '<span class="badge">Live</span>' : '<span class="st">Own keys</span>'}</td><td>${inr(l.price_paise)}</td><td class="mono">${l.stock}</td><td class="mono">${l.sold}</td><td>${statusTag(l.status)}</td>
-        <td>${act(`${l.official ? '' : `<button class="btn sm" data-act="addkeys" data-id="${l.id}" data-title="${esc(l.title)}">Add keys</button>`}${l.official ? '' : `<button class="btn ghost sm" data-act="editprice" data-id="${l.id}" data-price="${l.price_paise / 100}">Price</button>`}<button class="btn ghost sm" data-act="pause" data-id="${l.id}" data-to="${l.status === 'active' ? 'paused' : 'active'}">${l.status === 'active' ? 'Pause' : 'Resume'}</button><button class="btn danger sm" data-act="adm" data-u="listings/${l.id}" data-b='{"status":"removed"}'>Remove</button>`)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No products yet. Create one, or sync the supplier catalog.</div>'}`,
+        <td>${act(`${l.official ? '' : `<button class="btn sm" data-act="addkeys" data-id="${l.id}" data-title="${esc(l.title)}">Add keys</button>`}${l.official ? '' : `<button class="btn ghost sm" data-act="editprice" data-id="${l.id}" data-price="${l.price_paise / 100}">Price</button>`}<button class="btn ghost sm" data-act="pause" data-id="${l.id}" data-to="${l.status === 'active' ? 'paused' : 'active'}">${l.status === 'active' ? 'Pause' : 'Resume'}</button><button class="btn danger sm" data-act="adm" data-u="listings/${l.id}" data-b='{"status":"removed"}'>Remove</button>`)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty"><h3>No products yet</h3><p>Create one, load the starter catalog, or sync the supplier.</p><div class="acts" style="justify-content:center"><button class="btn ghost" data-act="starter">Load starter catalog</button><button class="btn" data-act="newproduct">+ New product</button></div></div>'}`,
     orders: () => d.orders.length ? `<div class="tw"><table><thead><tr><th>#</th><th>Date</th><th>Buyer</th><th>Listing</th><th>Qty</th><th>Paid</th><th>Cost</th><th>Status</th><th></th></tr></thead><tbody>${d.orders.map((o) => `<tr><td>${o.id}</td><td>${esc(ago(o.created_at))}</td><td>${esc(o.email)}</td><td class="wrapc">${esc(o.title)}</td><td class="mono">${o.qty}</td><td>${inr(o.total_paise)}</td><td>${o.cost_paise ? inr(o.cost_paise) : '-'}</td>
       <td>${statusTag(o.status)}${o.note ? `<div class="note mono">${esc(o.note.split('|')[0])}</div>` : ''}</td>
       <td>${['processing', 'review'].includes(o.status) ? act(`<button class="btn sm" data-act="adm" data-u="orders/${o.ref}/retry">Retry</button><button class="btn danger sm" data-act="adm" data-u="orders/${o.ref}/refund">Refund</button>`) : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No orders.</div>',
@@ -556,6 +563,7 @@ document.addEventListener('click', async (e) => {
   try {
     switch (a) {
       case 'close': closeModal(); break;
+      case 'reload': location.reload(); break;
       case 'burger': $('#menu').classList.toggle('open'); break;
       case 'login': authModal('login'); break;
       case 'signup': authModal('signup'); break;
@@ -595,6 +603,11 @@ document.addEventListener('click', async (e) => {
       case 'editprice': formModal('priceform', 'Change price', 'New price per key in rupees.', `<label>Price (₹)</label><input name="price" type="number" min="1" step="0.01" required value="${esc(el.dataset.price)}">`, 'Save', `data-id="${el.dataset.id}"`); break;
       case 'pause': await api('/api/seller/listings/' + el.dataset.id, 'PUT', { status: el.dataset.to }); refreshManage(); break;
       case 'newproduct': newListingModal('prodform'); break;
+      case 'goproducts': adminTab = 'products'; break;
+      case 'starter': {
+        if (!confirm('Create the starter catalog? Products are created without keys. You then add keys and set your own prices.')) break;
+        const r = await api('/api/admin/products/starter', 'POST'); toast(`Created ${r.created} products` + (r.skipped ? `, ${r.skipped} already existed` : '')); adminTab = 'products'; viewAdmin(); break;
+      }
       case 'admtab': adminTab = el.dataset.t; viewAdmin(); break;
       case 'refreshsupplier': supplierInfo = null; viewAdmin(); break;
       case 'syncsupplier': syncSupplier(); break;
@@ -652,7 +665,15 @@ async function route() {
     else if (path === '/admin') await viewAdmin();
     else await viewHome();
   } catch (e) {
-    $('#app').innerHTML = `<div class="wrap page"><h1>${e.status === 404 ? 'Not found' : 'Something went wrong'}</h1><p class="sub">${esc(e.message)}</p><p><a class="link" href="#/">Back to home</a></p></div>`;
+    const setup = !state.config.siteName || /DATABASE_URL|database|Server error 404|Server error 5/i.test(e.message);
+    $('#app').innerHTML = setup ? `<div class="wrap page setup"><span class="label">Setup check</span><h1 style="margin-top:12px">The store cannot load yet</h1>
+      <div class="callout" style="margin:18px 0"><b>Error:</b> ${esc(e.message)}</div>
+      <ol><li>Vercel → Settings → Environment Variables: <code>DATABASE_URL</code> (from Neon), <code>ADMIN_EMAIL</code>, <code>ADMIN_PASSWORD</code>.</li>
+      <li>Vercel → Settings → General → Framework Preset: <b>Other</b>. Root Directory empty.</li>
+      <li>Deployments → latest → ⋯ → <b>Redeploy</b> (env vars only apply to new deployments).</li>
+      <li>Open <code>/api/health</code>. It should say <code>"ok": true</code>.</li></ol>
+      <p><button class="btn" data-act="reload">Try again</button></p></div>`
+      : `<div class="wrap page"><h1>${e.status === 404 ? 'Not found' : 'Something went wrong'}</h1><p class="sub">${esc(e.message)}</p><p><a class="link" href="#/">Back to home</a></p></div>`;
   }
   afterRender();
   window.scrollTo(0, 0);
@@ -662,7 +683,7 @@ window.addEventListener('hashchange', route);
 (async function init() {
   $('#year').textContent = new Date().getFullYear();
   try { state.config = await api('/api/config'); await refreshUser(); } catch { /* shown by route */ }
-  const n = state.config.siteName || 'Keyport';
+  const n = state.config.siteName || 'Store';
   $('#brand').textContent = n; $('#brand2').textContent = n; $('#brand3').textContent = n; document.title = `${n}: proxy and VPN key marketplace`;
   route();
 })();
