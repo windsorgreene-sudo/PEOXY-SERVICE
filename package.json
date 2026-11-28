@@ -1,0 +1,12 @@
+{
+  "name": "cdk-marketplace",
+  "version": "1.0.0",
+  "description": "CDK key marketplace for proxy services",
+  "private": true,
+  "main": "server.js",
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node scripts/seed.js"
+  }
+}
