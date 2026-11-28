@@ -61,7 +61,7 @@ const ICON = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
 };
 const icon = (n, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n] || ICON.other}</svg>`;
-const starSvg = (fill) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="${fill ? '#c8ff3d' : 'none'}" stroke="${fill ? '#c8ff3d' : '#4a4a55'}" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
+const starSvg = (fill) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="${fill ? '#ffc95c' : 'none'}" stroke="${fill ? '#ffc95c' : '#3d4560'}" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
 const stars = (r) => `<span class="stars" role="img" aria-label="${r ?? 0} out of 5">${[1, 2, 3, 4, 5].map((i) => starSvg(r !== null && r !== undefined && r >= i - 0.5)).join('')}</span>`;
 const rating = (r, n) => (n ? `<span class="rate">${stars(r)} ${r.toFixed(1)} <span style="color:var(--mute)">(${n})</span></span>` : '<span class="rate" style="color:var(--mute)">No reviews yet</span>');
 const catName = (c) => state.config.categories[c] || c;
@@ -76,7 +76,7 @@ function stockLabel(n) {
 }
 const official = (l) => (l.official ? '<span class="badge" title="Fulfilled directly by the marketplace">Official</span>' : '');
 function listingCard(l) {
-  return `<div class="card tilt" data-tilt="9" data-go="#/l/${l.id}" tabindex="0" role="link" aria-label="${esc(l.title)}">
+  return `<div class="card tilt c-${esc(l.category)}" data-tilt="9" data-go="#/l/${l.id}" tabindex="0" role="link" aria-label="${esc(l.title)}">
     <i class="glare"></i>
     <div class="art">${Art.cover(l.provider, l.category, l.title)}</div>
     <div class="top"><span class="cat">${icon(l.category)}${esc(catName(l.category))}</span>${stockLabel(l.stock)}</div>
@@ -126,7 +126,7 @@ async function viewHome() {
   const cats = Object.entries(state.config.categories);
   const counts = {}; all.listings.forEach((l) => (counts[l.category] = (counts[l.category] || 0) + 1));
   $('#app').innerHTML = `
-  <section class="hero"><div class="wrap">
+  <section class="hero"><div class="floor" aria-hidden="true"></div><div class="wrap">
     <div>
       <span class="label eyebrow">Proxy and VPN key marketplace</span>
       <h1>Buy proxy access keys from sellers you can <em>trust</em>.</h1>
@@ -137,12 +137,14 @@ async function viewHome() {
         <button class="btn">Search</button>
       </form>
       <div class="quick"><span class="label" style="align-self:center;margin-right:4px">Popular</span>
-        <a href="#/browse?cat=residential">Residential</a><a href="#/browse?cat=isp">Static ISP</a><a href="#/browse?cat=mobile">Mobile 4G/5G</a><a href="#/browse?cat=vpn">VPN</a><a href="#/browse?sort=price_asc">Cheapest</a></div>
+        <a class="c-residential" href="#/browse?cat=residential">Residential</a><a class="c-isp" href="#/browse?cat=isp">Static ISP</a><a class="c-mobile" href="#/browse?cat=mobile">Mobile 4G/5G</a><a class="c-vpn" href="#/browse?cat=vpn">VPN</a><a class="c-datacenter" href="#/browse?sort=price_asc">Cheapest</a></div>
     </div>
-    <div class="globe" id="globe">
-      <span class="tag3d" style="left:2%;top:14%"><b>${num(stats.keysSold)}</b> keys delivered</span>
-      <span class="tag3d" style="right:0;top:42%"><b>${stats.providers}</b> providers</span>
-      <span class="tag3d" style="left:8%;bottom:12%">drag to rotate</span>
+    <div class="stage" id="stage">
+      <div class="globe" id="globe"></div>
+      <div class="float f1 c-residential" data-depth="26"><div class="fc"><span class="t"><i></i>Residential</span><b>RES-7F2A-91C0</b><span>Delivered · Mumbai</span></div></div>
+      <div class="float f2 c-vpn" data-depth="40"><div class="fc"><span class="t"><i></i>VPN</span><b>${num(stats.keysSold)} keys</b><span>delivered so far</span></div></div>
+      <div class="float f3 c-isp" data-depth="18"><div class="fc"><span class="t"><i></i>Static ISP</span><b>${stats.providers} providers</b><span>${num(stats.inStock)} keys in stock</span></div></div>
+      <span class="tag3d">drag the globe</span>
     </div>
   </div></section>
   <div class="strip"><div class="wrap">
@@ -151,6 +153,7 @@ async function viewHome() {
     <div class="cell"><span class="label">Keys delivered</span><div class="num">${num(stats.keysSold)}</div></div>
     <div class="cell"><span class="label">Verified sellers</span><div class="num">${num(stats.sellers)}</div></div>
   </div></div>
+  ${prov.providers.length ? `<div class="marquee" aria-label="Providers"><div class="track">${[0, 1].map(() => prov.providers.map((p, i) => `<a class="c-${['residential', 'datacenter', 'mobile', 'isp', 'socks5', 'vpn', 'other'][i % 7]}" href="#/browse?provider=${encodeURIComponent(p.provider)}"><em>${esc(Art.initials(p.provider))}</em>${esc(p.provider)}</a>`).join('')).join('')}</div></div>` : ''}
   ${prov.providers.length ? `<section class="s"><div class="wrap">
     <div class="s-head rv"><div><span class="label">Providers</span><h2>Shop by provider</h2></div><a class="btn ghost" href="#/browse">All listings</a></div>
     <div class="brands rv">${prov.providers.slice(0, 12).map((p) => `<a class="brand tilt" data-tilt="10" href="#/browse?provider=${encodeURIComponent(p.provider)}"><i class="glare"></i>${Art.cover(p.provider, 'other')}
@@ -158,13 +161,13 @@ async function viewHome() {
   </div></section>` : ''}
   <section class="s" style="padding-top:0"><div class="wrap">
     <div class="s-head rv"><div><span class="label">Categories</span><h2>Find the right kind of proxy</h2></div></div>
-    <div class="cats rv">${cats.map(([k, v]) => `<a class="cattile tilt" data-tilt="12" href="#/browse?cat=${k}"><i class="glare"></i>${icon(k)}<div><b>${esc(v)}</b><span>${counts[k] || 0}+ listings</span></div></a>`).join('')}</div>
+    <div class="cats rv">${cats.map(([k, v]) => `<a class="cattile tilt c-${k}" data-tilt="12" href="#/browse?cat=${k}"><i class="glare"></i>${icon(k)}<div><b>${esc(v)}</b><span>${counts[k] || 0}+ listings</span></div></a>`).join('')}</div>
   </div></section>
   <section class="s" style="padding-top:0"><div class="wrap">
     <div class="s-head rv"><div><span class="label">Best sellers</span><h2>What buyers are choosing</h2></div><a class="btn ghost" href="#/browse">View all listings</a></div>
     <div class="grid rv">${all.listings.slice(0, 8).map(listingCard).join('')}</div>
   </div></section>
-  <section class="s" style="background:var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)"><div class="wrap">
+  <section class="s band"><div class="wrap">
     <div class="s-head rv"><div><span class="label">How it works</span><h2>From wallet to working proxy in three steps</h2></div></div>
     <div class="steps">
       <div class="step"><span class="n">01</span><h3>Fund your wallet</h3><p>Add money by UPI. We confirm the transfer and credit your wallet, usually within minutes.</p></div>
@@ -199,6 +202,19 @@ async function viewHome() {
     <details><summary>Are provider names affiliated with this marketplace?</summary><p>No. Provider names describe what a plan gives access to. All trademarks belong to their owners.</p></details>
   </div></section>`;
   const g = $('#globe'); if (g && window.Globe) stopGlobe = window.Globe.mount(g);
+  initParallax();
+}
+function initParallax() {
+  const stage = $('#stage'); if (!stage || reduceMotion || matchMedia('(hover: none)').matches) return;
+  const floats = $$('.float', stage);
+  const hero = stage.closest('.hero');
+  hero.addEventListener('pointermove', (e) => {
+    const r = hero.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    floats.forEach((f) => { const d = Number(f.dataset.depth || 20);
+      f.style.setProperty('--px', (x * d).toFixed(1) + 'px'); f.style.setProperty('--py', (y * d).toFixed(1) + 'px');
+      f.style.setProperty('--ry', (x * 18).toFixed(1) + 'deg'); f.style.setProperty('--rx', (-y * 14).toFixed(1) + 'deg'); });
+  });
+  hero.addEventListener('pointerleave', () => floats.forEach((f) => ['--px', '--py', '--rx', '--ry'].forEach((k) => f.style.removeProperty(k))));
 }
 
 const SORTS = { popular: 'Most popular', newest: 'Newest', price_asc: 'Price: low to high', price_desc: 'Price: high to low', rating: 'Top rated' };
@@ -269,7 +285,7 @@ async function viewListing(id) {
       <div class="two"><div><label>Country ID</label><input id="o-cid" type="number" min="1" placeholder="IPv4 country"></div><div><label>IPv4 type</label><input id="o-type" maxlength="20" placeholder="type"></div></div>
       <div class="two"><div><label>Traffic (GB)</label><input id="o-gb" type="number" min="0" step="any" placeholder="optional"></div><div><label>Proxy ID</label><input id="o-pid" type="number" min="1" placeholder="elusive"></div></div></details>` : '';
   $('#app').innerHTML = `<div class="wrap page"><div class="crumbs"><a href="#/">Home</a> / <a href="#/browse?cat=${l.category}">${esc(catName(l.category))}</a> / ${esc(l.title)}</div>
-  <div class="detail"><div>
+  <div class="detail c-${esc(l.category)}"><div>
     <div class="hero-art">${Art.cover(l.provider, l.category, l.title)}</div>
     <span class="cat" style="margin-top:22px">${icon(l.category)}${esc(catName(l.category))}${l.provider ? ' · ' + esc(l.provider) : ''}</span>
     <h1>${esc(l.title)} ${official(l)}</h1>

@@ -55,7 +55,7 @@
     ['Johannesburg', -26.2, 28.04], ['Seoul', 37.56, 126.97],
   ];
   const LINKS = [[0, 7], [0, 3], [1, 6], [2, 11], [3, 4], [3, 5], [7, 8], [8, 9], [6, 8], [10, 8], [11, 12], [4, 9], [1, 13], [0, 11], [7, 6]];
-  const ACC = [0.78, 1.0, 0.24], DIM = [0.62, 0.64, 0.7];
+  const PAL = [[0.22, 0.85, 1.0], [0.55, 0.48, 1.0], [0.30, 0.94, 0.77], [1.0, 0.71, 0.33], [1.0, 0.42, 0.55], [0.72, 0.94, 0.30]], DIM = [0.42, 0.50, 0.78];
 
   function mount(container) {
     const canvas = document.createElement('canvas');
@@ -93,20 +93,21 @@
       const x = Math.sin(t) * r, z = Math.cos(t) * r;
       const lat = (Math.asin(y) * 180) / Math.PI, lon = (Math.atan2(x, z) * 180) / Math.PI;
       const land = inLand(lat, lon);
-      dots.push(x, y, z, land ? 2.7 : 1.2, land ? 1.0 : 0.20, ...(land ? [0.93, 0.95, 0.98] : DIM));
+      dots.push(x, y, z, land ? 2.7 : 1.2, land ? 0.95 : 0.22, ...(land ? [0.80, 0.90, 1.0] : DIM));
     }
     const dotBuf = mkBuf(new Float32Array(dots), gl.STATIC_DRAW);
 
     // nodes
     const nodePos = CITIES.map((c) => ll(c[1], c[2]));
     const nodeData = [];
-    nodePos.forEach((p) => nodeData.push(...p, 5.2, 1, ...ACC));
+    nodePos.forEach((p, i) => nodeData.push(...p, 5.4, 1, ...PAL[i % PAL.length]));
     const nodeBuf = mkBuf(new Float32Array(nodeData), gl.STATIC_DRAW);
 
     // arcs
     const arcs = [], arcLines = [];
     const SEG = 44;
-    LINKS.forEach(([i, j]) => {
+    LINKS.forEach(([i, j], li) => {
+      const C = PAL[li % PAL.length];
       const a = nodePos[i], b = nodePos[j];
       const dot = Math.min(1, Math.max(-1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
       const om = Math.acos(dot), so = Math.sin(om) || 1, lift = 0.05 + 0.30 * (om / Math.PI);
@@ -116,7 +117,7 @@
         pts.push([(a[0] * s1 + b[0] * s2) * rr, (a[1] * s1 + b[1] * s2) * rr, (a[2] * s1 + b[2] * s2) * rr]);
       }
       arcs.push(pts);
-      for (let k = 0; k < SEG; k++) arcLines.push(...pts[k], 1, 0.34, ...ACC, ...pts[k + 1], 1, 0.34, ...ACC);
+      for (let k = 0; k < SEG; k++) { const a1 = 0.15 + 0.45 * Math.sin(Math.PI * k / SEG), a2 = 0.15 + 0.45 * Math.sin(Math.PI * (k + 1) / SEG); arcLines.push(...pts[k], 1, a1, ...C, ...pts[k + 1], 1, a2, ...C); }
     });
     const arcBuf = mkBuf(new Float32Array(arcLines), gl.STATIC_DRAW);
 
