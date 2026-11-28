@@ -16,7 +16,7 @@ const ago = (s) => {
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const state = { config: { categories: {} }, user: null };
 let stopGlobe = null;
-const KNOWN_PROVIDERS = ['Private Internet Access', '711Proxy', 'Bright Data', 'Oxylabs', 'Decodo', 'IPRoyal', 'SOAX', 'NetNut', 'Webshare', 'Proxy-Seller', 'Rayobyte', 'Geonode', 'Proxy-Cheap', 'Infatica', 'PacketStream'];
+const KNOWN_PROVIDERS = ['NordVPN', 'ExpressVPN', 'Surfshark', 'ProtonVPN', 'CyberGhost', 'Mullvad', 'PIA S5 Proxy', '922 S5 Proxy', 'ABCProxy', 'LunaProxy', 'IPIDEA', 'ProxyEmpire', 'Private Internet Access', '711Proxy', 'Bright Data', 'Oxylabs', 'Decodo', 'IPRoyal', 'SOAX', 'NetNut', 'Webshare', 'Proxy-Seller', 'Rayobyte', 'Geonode', 'Proxy-Cheap', 'Infatica', 'PacketStream'];
 
 // ---------- api ----------
 async function api(url, method = 'GET', body) {
@@ -74,11 +74,21 @@ function stockLabel(n) {
   if (n <= 10) return `<span class="stock low">${n} left</span>`;
   return `<span class="stock">${num(n)} in stock</span>`;
 }
+const pic = (l) => (Number(l.image_v) ? `<img src="/api/images/${l.id}?v=${l.image_v}" alt="${esc(l.title)}" loading="lazy">` : Art.cover(l.provider, l.category, l.title));
+const FEATURES = {
+  residential: ['Real household IPs that rotate', 'Country and city targeting', 'HTTP(S) and SOCKS5', 'Sticky sessions for logins'],
+  datacenter: ['Fast, low-latency servers', 'Large bandwidth allowance', 'IP whitelisting or user/pass', 'Best value per IP'],
+  mobile: ['Real 4G/5G carrier IPs', 'Rotate IP on demand', 'Highest trust on strict sites', 'Sticky sessions'],
+  isp: ['Static IP that stays the same', 'Residential ASN, datacenter speed', 'Good for long sessions', 'Dedicated to you'],
+  socks5: ['SOCKS5 with username/password', 'Works with any app or tool', 'UDP support on most plans', 'Private pool'],
+  vpn: ['Encrypted connection', 'Servers in many countries', 'Multiple devices', 'Apps for phone and desktop'],
+  other: ['Delivered instantly', 'Works with common tools', 'Support from our team', 'Refund review if faulty'],
+};
 const official = (l) => (l.official ? '<span class="badge" title="Sourced live at checkout">Live</span>' : '');
 function listingCard(l) {
   return `<div class="card tilt c-${esc(l.category)}" data-tilt="9" data-go="#/l/${l.id}" tabindex="0" role="link" aria-label="${esc(l.title)}">
     <i class="glare"></i>
-    <div class="art">${Art.cover(l.provider, l.category, l.title)}</div>
+    <div class="art">${pic(l)}</div>
     <div class="top"><span class="cat">${icon(l.category)}${esc(catName(l.category))}</span>${stockLabel(l.stock)}</div>
     <h3>${esc(l.title)}</h3>
     <div class="by">${l.provider ? `<span class="prov">${esc(l.provider)}</span>` : ''}${official(l)}${state.config.sellersEnabled ? `<span data-go="#/s/${l.seller_id}" class="seller-link">${esc(l.seller)}</span>` : ''}</div>
@@ -295,7 +305,7 @@ async function viewListing(id) {
       <div class="two"><div><label>Traffic (GB)</label><input id="o-gb" type="number" min="0" step="any" placeholder="optional"></div><div><label>Proxy ID</label><input id="o-pid" type="number" min="1" placeholder="elusive"></div></div></details>` : '';
   $('#app').innerHTML = `<div class="wrap page"><div class="crumbs"><a href="#/">Home</a> / <a href="#/browse?cat=${l.category}">${esc(catName(l.category))}</a> / ${esc(l.title)}</div>
   <div class="detail c-${esc(l.category)}"><div>
-    <div class="hero-art">${Art.cover(l.provider, l.category, l.title)}</div>
+    <div class="hero-art">${pic(l)}</div>
     <span class="cat" style="margin-top:22px">${icon(l.category)}${esc(catName(l.category))}${l.provider ? ' · ' + esc(l.provider) : ''}</span>
     <h1>${esc(l.title)} ${official(l)}</h1>
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">${rating(l.rating, l.reviews)}<span class="mono" style="font-size:12px;color:var(--mute)">${num(l.sold)} sold</span>${stockLabel(l.stock)}</div>
@@ -306,7 +316,14 @@ async function viewListing(id) {
       <div class="kv"><span><b>${num(seller.sold)}</b> keys sold</span><span>${seller.rating ? '<b>' + seller.rating.toFixed(1) + '</b> avg rating' : 'new seller'}</span></div></div></a>` : `<div class="seller" style="margin-bottom:34px"><div class="avatar">${initial(state.config.siteName)}</div>
       <div><span class="label">Sold and supported by</span><div style="font-weight:600;font-size:17px;margin-top:6px">${esc(state.config.siteName)}</div><p>Instant delivery to your account, ${state.config.disputeDays}-day problem reporting and wallet refunds.</p>
       <div class="kv"><span><b>${num(l.sold)}</b> sold</span><span>${l.rating ? '<b>' + l.rating.toFixed(1) + '</b> rating' : 'new plan'}</span></div></div></div>`}
-    <h2 style="font-size:26px">Reviews</h2>
+    <div class="info2">
+      <div class="infobox"><span class="label">What you get</span><ul class="ticks">${(FEATURES[l.category] || FEATURES.other).map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+        <p class="note" style="margin:10px 0 0">Typical for ${esc(catName(l.category))} plans. The description above lists this plan's exact limits.</p></div>
+      <div class="infobox"><span class="label">How to use your key</span><ol class="howto"><li>Pay from your wallet. The key appears in <b>Orders</b> right away.</li>
+        <li>Copy the key or login details.</li><li>Open ${l.provider ? esc(l.provider) + "'s" : "the provider's"} app or dashboard and redeem it.</li>
+        <li>Not working? Press <b>Report a problem</b> within ${state.config.disputeDays} days.</li></ol></div>
+    </div>
+    <h2 style="font-size:30px">Reviews</h2>
     <div class="reviews">${reviews.length ? reviews.map((r) => `<div class="review">${stars(r.rating)}<span class="who">${esc(r.name)} · ${esc(ago(r.created_at))}</span>${r.body ? `<p>${esc(r.body)}</p>` : ''}</div>`).join('') : '<div class="empty" style="margin-top:14px">No reviews yet.</div>'}</div>
   </div>
   <aside class="buybox">
@@ -322,6 +339,13 @@ async function viewListing(id) {
     <div class="note">${l.official ? 'Live plan: sourced the moment you pay. If it cannot be delivered you are refunded automatically.' : state.config.sellersEnabled ? `Seller fee ${state.config.commissionPct}% is paid by the seller. You pay the listed price.` : 'Price includes everything. No hidden fees.'}</div>
   </aside></div></div>`;
   $('#qty')?.addEventListener('input', updateTotal);
+  if (l.provider) {
+    try {
+      const rel = (await api('/api/listings?provider=' + encodeURIComponent(l.provider))).listings.filter((x) => x.id !== l.id).slice(0, 4);
+      if (rel.length) $('#app .page').insertAdjacentHTML('beforeend', `<section style="margin-top:70px"><div class="s-head"><div><span class="label">More from ${esc(l.provider)}</span><h2>Other ${esc(l.provider)} plans</h2></div>
+        <a class="btn ghost" href="#/browse?provider=${encodeURIComponent(l.provider)}">See all</a></div><div class="grid">${rel.map(listingCard).join('')}</div></section>`);
+    } catch { /* optional */ }
+  }
 }
 function updateTotal() {
   const b = $('[data-act="purchase"]'); if (!b) return;
@@ -469,9 +493,9 @@ async function viewAdmin() {
       <div class="acts" style="margin-top:18px"><button class="btn" data-act="newproduct">+ New product</button><button class="btn ghost" data-act="admtab" data-t="products">Manage products</button><button class="btn ghost" data-act="admtab" data-t="supplier">Supplier sync</button></div>`,
     products: () => `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px"><p class="note" style="margin:0">Your own products use keys you upload. <b>Live</b> products come from the supplier sync and are fulfilled automatically.</p><div class="acts"><button class="btn ghost" data-act="starter">Load starter catalog</button><button class="btn" data-act="newproduct">+ New product</button></div></div>
       ${prods.some((l) => !l.official && l.stock === 0 && l.status === 'active') ? '<div class="callout" style="margin:0 0 16px">Some active products have <b>0 keys</b>, so customers see them as out of stock. Use <b>Add keys</b> to start selling them.</div>' : ''}
-      ${prods.length ? `<div class="tw"><table><thead><tr><th>Product</th><th>Type</th><th>Price</th><th>Stock</th><th>Sold</th><th>Status</th><th></th></tr></thead><tbody>${prods.map((l) => `<tr><td class="wrapc"><a href="#/l/${l.id}"><b>${esc(l.title)}</b></a><div class="note">${esc(catName(l.category))}${l.provider ? ' · ' + esc(l.provider) : ''}</div></td>
+      ${prods.length ? `<div class="tw"><table><thead><tr><th></th><th>Product</th><th>Type</th><th>Price</th><th>Stock</th><th>Sold</th><th>Status</th><th></th></tr></thead><tbody>${prods.map((l) => `<tr><td><div class="thumb">${pic(l)}</div></td><td class="wrapc"><a href="#/l/${l.id}"><b>${esc(l.title)}</b></a><div class="note">${esc(catName(l.category))}${l.provider ? ' · ' + esc(l.provider) : ''}</div></td>
         <td>${l.official ? '<span class="badge">Live</span>' : '<span class="st">Own keys</span>'}</td><td>${inr(l.price_paise)}</td><td class="mono">${l.stock}</td><td class="mono">${l.sold}</td><td>${statusTag(l.status)}</td>
-        <td>${act(`${l.official ? '' : `<button class="btn sm" data-act="addkeys" data-id="${l.id}" data-title="${esc(l.title)}">Add keys</button>`}${l.official ? '' : `<button class="btn ghost sm" data-act="editprice" data-id="${l.id}" data-price="${l.price_paise / 100}">Price</button>`}<button class="btn ghost sm" data-act="pause" data-id="${l.id}" data-to="${l.status === 'active' ? 'paused' : 'active'}">${l.status === 'active' ? 'Pause' : 'Resume'}</button><button class="btn danger sm" data-act="adm" data-u="listings/${l.id}" data-b='{"status":"removed"}'>Remove</button>`)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty"><h3>No products yet</h3><p>Create one, load the starter catalog, or sync the supplier.</p><div class="acts" style="justify-content:center"><button class="btn ghost" data-act="starter">Load starter catalog</button><button class="btn" data-act="newproduct">+ New product</button></div></div>'}`,
+        <td>${act(`${l.official ? '' : `<button class="btn sm" data-act="addkeys" data-id="${l.id}" data-title="${esc(l.title)}">Add keys</button>`}${l.official ? '' : `<button class="btn ghost sm" data-act="editprice" data-id="${l.id}" data-price="${l.price_paise / 100}">Price</button>`}<button class="btn ghost sm" data-act="image" data-id="${l.id}" data-title="${esc(l.title)}" data-has="${Number(l.image_v) ? 1 : 0}">Image</button><button class="btn ghost sm" data-act="pause" data-id="${l.id}" data-to="${l.status === 'active' ? 'paused' : 'active'}">${l.status === 'active' ? 'Pause' : 'Resume'}</button><button class="btn danger sm" data-act="adm" data-u="listings/${l.id}" data-b='{"status":"removed"}'>Remove</button>`)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty"><h3>No products yet</h3><p>Create one, load the starter catalog, or sync the supplier.</p><div class="acts" style="justify-content:center"><button class="btn ghost" data-act="starter">Load starter catalog</button><button class="btn" data-act="newproduct">+ New product</button></div></div>'}`,
     orders: () => d.orders.length ? `<div class="tw"><table><thead><tr><th>#</th><th>Date</th><th>Buyer</th><th>Listing</th><th>Qty</th><th>Paid</th><th>Cost</th><th>Status</th><th></th></tr></thead><tbody>${d.orders.map((o) => `<tr><td>${o.id}</td><td>${esc(ago(o.created_at))}</td><td>${esc(o.email)}</td><td class="wrapc">${esc(o.title)}</td><td class="mono">${o.qty}</td><td>${inr(o.total_paise)}</td><td>${o.cost_paise ? inr(o.cost_paise) : '-'}</td>
       <td>${statusTag(o.status)}${o.note ? `<div class="note mono">${esc(o.note.split('|')[0])}</div>` : ''}</td>
       <td>${['processing', 'review'].includes(o.status) ? act(`<button class="btn sm" data-act="adm" data-u="orders/${o.ref}/retry">Retry</button><button class="btn danger sm" data-act="adm" data-u="orders/${o.ref}/refund">Refund</button>`) : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No orders.</div>',
@@ -518,6 +542,26 @@ function authModal(mode) {
 function formModal(id, title, sub, fields, submit, extra = '') {
   openModal(`<h3>${esc(title)}</h3><p class="sub">${sub}</p><form id="${id}" ${extra}>${fields}<div class="err" id="err"></div>
   <div class="row"><button type="button" class="btn ghost" data-act="close">Cancel</button><button class="btn">${esc(submit)}</button></div></form>`);
+}
+// Crop any picture to a 1280x720 banner and compress it in the browser before upload.
+function toBanner(file) {
+  return new Promise((resolve, reject) => {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return reject(new Error('Choose a JPG, PNG or WebP image'));
+    if (file.size > 15 * 1024 * 1024) return reject(new Error('Image is larger than 15 MB'));
+    const img = new Image(), fr = new FileReader();
+    fr.onerror = () => reject(new Error('Could not read that file'));
+    fr.onload = () => { img.src = fr.result; };
+    img.onload = () => {
+      const W = 1280, H = 720, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const sc = Math.max(W / img.width, H / img.height), w = img.width * sc, h = img.height * sc;
+      c.getContext('2d').drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+      let q = 0.86, out = c.toDataURL('image/jpeg', q);
+      while (out.length > 650000 && q > 0.4) { q -= 0.12; out = c.toDataURL('image/jpeg', q); }
+      resolve(out);
+    };
+    img.onerror = () => reject(new Error('Could not read that image'));
+    fr.readAsDataURL(file);
+  });
 }
 function refreshManage() { return parseHash().path === '/admin' ? viewAdmin() : viewSell(); }
 function newListingModal(formId = 'listform') {
@@ -604,8 +648,22 @@ document.addEventListener('click', async (e) => {
       case 'pause': await api('/api/seller/listings/' + el.dataset.id, 'PUT', { status: el.dataset.to }); refreshManage(); break;
       case 'newproduct': newListingModal('prodform'); break;
       case 'goproducts': adminTab = 'products'; break;
+      case 'image':
+        openModal(`<h3>Product image</h3><p class="sub">${esc(el.dataset.title)}. JPG, PNG or WebP. It is cropped to a wide 16:9 banner.</p>
+          <div class="imgprev" id="imgprev"><span class="note">No image selected</span></div>
+          <label>Choose image</label><input type="file" id="imgfile" accept="image/jpeg,image/png,image/webp">
+          <div class="err" id="err"></div>
+          <div class="row">${el.dataset.has === '1' ? `<button type="button" class="btn danger" data-act="imgremove" data-id="${el.dataset.id}">Remove image</button>` : '<button type="button" class="btn ghost" data-act="close">Cancel</button>'}<button type="button" class="btn" data-act="imgsave" data-id="${el.dataset.id}" disabled>Save image</button></div>`);
+        $('#imgfile').addEventListener('change', async (ev) => {
+          const f = ev.target.files[0]; if (!f) return;
+          try { window.__img = await toBanner(f); $('#imgprev').innerHTML = `<img src="${window.__img}" alt="">`; $('[data-act=imgsave]').disabled = false; $('#err').textContent = ''; }
+          catch (er) { $('#err').textContent = er.message; }
+        });
+        break;
+      case 'imgsave': el.disabled = true; await api(`/api/admin/products/${el.dataset.id}/image`, 'POST', { image: window.__img }); closeModal(); toast('Image saved'); viewAdmin(); break;
+      case 'imgremove': await api(`/api/admin/products/${el.dataset.id}/image`, 'POST', { image: null }); closeModal(); toast('Image removed'); viewAdmin(); break;
       case 'starter': {
-        if (!confirm('Create the starter catalog? Products are created without keys. You then add keys and set your own prices.')) break;
+        if (!confirm('Add any starter products that are missing? They are created without keys. You then add keys and set your own prices.')) break;
         const r = await api('/api/admin/products/starter', 'POST'); toast(`Created ${r.created} products` + (r.skipped ? `, ${r.skipped} already existed` : '')); adminTab = 'products'; viewAdmin(); break;
       }
       case 'admtab': adminTab = el.dataset.t; viewAdmin(); break;

@@ -316,6 +316,24 @@ td.wrapc{white-space:normal;min-width:200px}
 .setup ol{padding-left:20px}.setup li{margin:8px 0}
 .setup code{font:600 13px var(--mono);background:var(--paper2);border:1.5px solid var(--ink);border-radius:6px;padding:1px 6px}
 
+/* product page extras */
+.card .art img,.hero-art img,.brand img{display:block;width:100%;height:100%;object-fit:cover}
+.info2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:0 0 40px}
+.infobox{border:var(--b);border-radius:var(--r);background:var(--white);padding:20px 22px;box-shadow:4px 4px 0 var(--ink)}
+.infobox:first-child{background:#e9f0ff}
+.ticks{list-style:none;padding:0;margin:14px 0 0;display:flex;flex-direction:column;gap:9px}
+.ticks li{position:relative;padding-left:30px;font-weight:600}
+.ticks li::before{content:"";position:absolute;left:0;top:2px;width:20px;height:20px;border-radius:6px;background:var(--green);border:1.5px solid var(--ink);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23141414' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-size:14px;background-position:center;background-repeat:no-repeat}
+.howto{margin:14px 0 0;padding-left:0;list-style:none;counter-reset:h;display:flex;flex-direction:column;gap:10px}
+.howto li{counter-increment:h;position:relative;padding-left:34px}
+.howto li::before{content:counter(h);position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:var(--sun);border:1.5px solid var(--ink);display:grid;place-items:center;font:800 12px var(--mono)}
+.thumb{width:84px;height:48px;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden}
+.thumb img,.thumb svg{display:block;width:100%;height:100%;object-fit:cover}
+.imgprev{margin-top:14px;aspect-ratio:16/9;border:2px dashed var(--ink);border-radius:14px;display:grid;place-items:center;overflow:hidden;background:var(--paper)}
+.imgprev img{width:100%;height:100%;object-fit:cover}
+@media(max-width:720px){.info2{grid-template-columns:1fr}}
+
 /* ============ Responsive ============ */
 @media(max-width:1100px){.cats{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:1000px){

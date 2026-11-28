@@ -2,6 +2,7 @@
 
 **Single-vendor by default:** only the admin sells. Every product belongs to the store and the store keeps 100% of each sale.
 Add products in **Admin → Products** (your own keys) or import them with **Admin → Supplier → Sync catalog** (ProxyUniverse, fulfilled automatically).
+A brand-new (empty) store creates a 47-product starter catalog on first start (VPN and proxy plans, no keys, placeholder prices). Set `AUTO_CATALOG=0` to disable. Upload product photos with **Admin → Products → Image**.
 Set `SELLERS_ENABLED=1` to turn the old multi-seller marketplace back on (seller shops, applications, payouts, commission).
 
 
