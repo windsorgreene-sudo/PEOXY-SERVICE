@@ -77,6 +77,12 @@ Payments are manual: buyer pays by UPI and submits the UTR, you verify and appro
 - Login rate-limiting is per serverless instance. Add Vercel firewall rules for stronger protection.
 - Not included: email notifications, password reset by email, payment gateway, seller payout holds.
 
+## Troubleshooting
+
+- **"DATABASE_URL is not set"**: connect Neon under Vercel → Storage, then redeploy (env vars apply only to new deployments).
+- **"Server error 404 on /api/..."**: the API function was not deployed. Check that `api/index.js` and `vercel.json` are in the repo root and the Root Directory setting in Vercel is empty.
+- **"Something went wrong"** with no detail: open Vercel → Deployments → Functions logs. Set `DEBUG_ERRORS=1` temporarily to show the error text in the browser, then remove it.
+
 ## Docker (alternative host)
 
 `docker build -t keyport . && docker run -p 3000:3000 -v shopdata:/data -e ADMIN_EMAIL=... -e ADMIN_PASSWORD=... keyport` (SQLite in `/data`).

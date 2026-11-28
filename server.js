@@ -22,7 +22,7 @@ function serveStatic(res, pathname) {
 const server = http.createServer((req, res) => {
   let pathname;
   try { pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return send(res, 400, 'Bad request'); }
-  if (pathname.startsWith('/api/')) return handle(req, res);
+  if (pathname === '/api' || pathname.startsWith('/api/')) return handle(req, res);
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
   serveStatic(res, pathname);
 });

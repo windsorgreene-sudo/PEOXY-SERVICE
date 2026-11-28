@@ -25,9 +25,12 @@ async function api(url, method = 'GET', body) {
     headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' },
     body: method === 'GET' ? undefined : JSON.stringify(body || {}),
   });
-  let data = {};
-  try { data = await res.json(); } catch { /* ignore */ }
-  if (!res.ok) { const e = new Error(data.error || 'Request failed'); e.status = res.status; throw e; }
+  let data = null;
+  try { data = await res.json(); } catch { /* not JSON */ }
+  if (!res.ok || !data) {
+    const e = new Error((data && data.error) || `Server error ${res.status} on ${url.split('?')[0]}. Check the deployment logs.`);
+    e.status = res.status; throw e;
+  }
   return data;
 }
 async function refreshUser() { state.user = (await api('/api/me')).user; renderNav(); }
@@ -427,7 +430,7 @@ async function viewAdmin() {
   if (adminTab === 'supplier' && !supplierInfo) { try { supplierInfo = await api('/api/admin/supplier'); } catch (e) { supplierInfo = { error: e.message }; } }
   const body = {
     overview: () => `<div class="kpis"><div class="kpi"><span class="label">Gross sales</span><b>${inr(d.gmv_paise)}</b></div><div class="kpi"><span class="label">Seller fees</span><b>${inr(d.fees_paise)}</b></div>
-      <div class="kpi"><span class="label">Official margin</span><b>${inr(d.margin_paise)}</b></div><div class="kpi"><span class="label">Orders</span><b>${num(d.orders)}</b></div><div class="kpi"><span class="label">Users</span><b>${num(d.users)}</b></div></div>
+      <div class="kpi"><span class="label">Official margin</span><b>${inr(d.margin_paise)}</b></div><div class="kpi"><span class="label">Orders</span><b>${num(d.orderCount)}</b></div><div class="kpi"><span class="label">Users</span><b>${num(d.users)}</b></div></div>
       <p class="note">Needs attention: ${d.stuckOrders} supplier orders, ${d.openDisputes} disputes, ${d.pendingDeposits} deposits, ${d.pendingWithdrawals} payouts, ${d.pendingSellers} seller applications.</p>`,
     orders: () => d.orders.length ? `<div class="tw"><table><thead><tr><th>#</th><th>Date</th><th>Buyer</th><th>Listing</th><th>Qty</th><th>Paid</th><th>Cost</th><th>Status</th><th></th></tr></thead><tbody>${d.orders.map((o) => `<tr><td>${o.id}</td><td>${esc(ago(o.created_at))}</td><td>${esc(o.email)}</td><td class="wrapc">${esc(o.title)}</td><td class="mono">${o.qty}</td><td>${inr(o.total_paise)}</td><td>${o.cost_paise ? inr(o.cost_paise) : '-'}</td>
       <td>${statusTag(o.status)}${o.note ? `<div class="note mono">${esc(o.note.split('|')[0])}</div>` : ''}</td>
