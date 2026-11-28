@@ -24,24 +24,30 @@ const sellers = [
   { email: 'northwind@keyport.test', name: 'Meera Iyer', shop: 'Northwind IPs', bio: 'Budget bandwidth bundles for scraping and testing.' },
 ];
 
-// [seller index, category, title, description, price (rupees), keys, popularity weight]
+// [seller index, category, provider, title, description, price (rupees), keys, popularity weight]
+// Demo data only: the keys are fake. Provider names are descriptive labels for the demo, not affiliations.
+const D = ' Demo listing with sample keys.';
 const listings = [
-  [0, 'residential', 'Residential Rotating 1 GB', '190+ countries, city and ASN targeting, HTTP and SOCKS5. Bandwidth never expires.', 199, 60, 9],
-  [0, 'residential', 'Residential Rotating 10 GB', 'Same pool as the 1 GB plan at a lower per-GB price. Sticky sessions up to 30 minutes.', 1499, 40, 7],
-  [0, 'residential', 'Residential Rotating 50 GB', 'High-volume pack for large scraping jobs. Priority support included.', 6499, 15, 3],
-  [0, 'mobile', 'Mobile 4G Dedicated Port, 7 days', 'One dedicated 4G device, unlimited bandwidth, IP rotation via API call.', 1299, 25, 5],
-  [1, 'datacenter', 'Datacenter Shared, 100 IPs, 30 days', 'Shared pool of 100 IPv4 addresses, unmetered, US/EU/IN.', 799, 50, 8],
-  [1, 'datacenter', 'Datacenter Dedicated IPv4 x10', 'Ten dedicated IPv4 addresses on a private /28. Whitelisting supported.', 1999, 30, 5],
-  [1, 'datacenter', 'IPv6 Rotating Unlimited, 30 days', 'Huge IPv6 pool with per-request rotation. Check target IPv6 support first.', 349, 70, 4],
-  [2, 'mobile', 'Mobile 5G Rotating 5 GB', 'Real carrier IPs from Jio, Airtel and Vi. Rotates every request or on timer.', 899, 35, 6],
-  [2, 'mobile', 'Mobile 4G Sticky 30 days', 'Sticky mobile session with 24 hour IP hold. One concurrent thread per key.', 2499, 18, 4],
-  [3, 'isp', 'Static ISP Single IP, 30 days', 'One static residential-ASN IP. Great for account management and long sessions.', 449, 45, 7],
-  [3, 'isp', 'Static ISP x5 Bundle, 30 days', 'Five static ISP addresses in different /24 subnets.', 1899, 22, 4],
-  [3, 'isp', 'Static ISP, India city-level, 30 days', 'City-level targeting across Mumbai, Delhi, Bengaluru and Hyderabad.', 599, 28, 3],
-  [4, 'socks5', 'SOCKS5 Private Pool, 30 days', 'Private SOCKS5 with username/password auth and UDP support.', 699, 40, 5],
-  [4, 'socks5', 'SOCKS5 + API Access, 90 days', 'Includes REST API for list and rotate. 90 days validity.', 1799, 20, 3],
-  [5, 'other', 'Starter Bandwidth Pack 500 MB', 'Small pack to test integration before you buy more. Valid for 14 days.', 79, 80, 6],
-  [5, 'datacenter', 'Datacenter Unlimited Threads, 7 days', 'Unlimited concurrent threads on shared datacenter pool, one week.', 249, 12, 2],
+  [0, 'residential', '711Proxy', '711Proxy Residential 1 GB', '190+ countries, city and ASN targeting, HTTP and SOCKS5. Traffic does not expire.' + D, 199, 60, 9],
+  [0, 'residential', '711Proxy', '711Proxy Residential 10 GB', 'Lower per-GB price for larger jobs. Sticky sessions up to 30 minutes.' + D, 1499, 40, 7],
+  [0, 'residential', 'Bright Data', 'Bright Data Residential 5 GB', 'Premium residential pool with country and city targeting.' + D, 3299, 18, 4],
+  [0, 'residential', 'Decodo', 'Decodo Residential 2 GB', 'Rotating residential IPs with API access.' + D, 749, 30, 5],
+  [1, 'datacenter', 'Oxylabs', 'Oxylabs Datacenter 100 IPs, 30 days', 'Shared pool of 100 IPv4 addresses, unmetered, US/EU/IN.' + D, 799, 50, 8],
+  [1, 'datacenter', 'Webshare', 'Webshare Datacenter Shared 100 proxies', 'Fast shared datacenter proxies with rotating endpoint.' + D, 449, 60, 7],
+  [1, 'datacenter', 'Proxy-Seller', 'Proxy-Seller Dedicated IPv4 x10', 'Ten dedicated IPv4 addresses on a private subnet. Whitelisting supported.' + D, 1999, 30, 5],
+  [1, 'datacenter', 'Rayobyte', 'Rayobyte Datacenter Unlimited, 7 days', 'Unlimited concurrent threads on a shared pool for one week.' + D, 249, 24, 3],
+  [2, 'mobile', 'Proxy-Seller', 'Mobile 4G Dedicated Port, 7 days', 'One dedicated 4G device, unlimited bandwidth, IP rotation via API call.' + D, 1299, 25, 5],
+  [2, 'mobile', 'IPRoyal', 'IPRoyal Mobile 5 GB', 'Real carrier IPs. Rotates every request or on a timer.' + D, 899, 35, 6],
+  [2, 'mobile', 'SOAX', 'SOAX Mobile 3 GB', 'Carrier-level targeting with sticky sessions up to 24 hours.' + D, 1149, 20, 4],
+  [3, 'isp', 'IPRoyal', 'IPRoyal Static Residential ISP', 'One static residential-ASN IP for 30 days. Good for account management.' + D, 449, 45, 7],
+  [3, 'isp', 'NetNut', 'NetNut Static ISP 5 IPs', 'Five static ISP addresses in different /24 subnets.' + D, 1899, 22, 4],
+  [3, 'isp', 'Oxylabs', 'Oxylabs ISP Dedicated, India city-level', 'City-level targeting across Mumbai, Delhi, Bengaluru and Hyderabad.' + D, 599, 28, 3],
+  [4, 'socks5', 'Proxy-Seller', 'SOCKS5 Private Pool, 30 days', 'Private SOCKS5 with username/password auth and UDP support.' + D, 699, 40, 5],
+  [4, 'socks5', 'Rayobyte', 'SOCKS5 + API Access, 90 days', 'Includes REST API for list and rotate. 90 days validity.' + D, 1799, 20, 3],
+  [4, 'vpn', 'Private Internet Access', 'PIA VPN account, 1 month', 'One account for 1 month. Up to 10 devices. Login details delivered as the key.' + D, 299, 40, 8],
+  [4, 'vpn', 'Private Internet Access', 'PIA VPN account, 12 months', 'One account for 12 months at a lower monthly price.' + D, 1799, 25, 6],
+  [5, 'other', 'Geonode', 'Geonode Starter Bandwidth 500 MB', 'Small pack to test your integration. Valid for 14 days.' + D, 79, 80, 6],
+  [5, 'other', 'Infatica', 'Infatica Residential 1 GB', 'Entry residential traffic pack for testing.' + D, 179, 30, 3],
 ];
 
 const reviewsBy = {
@@ -73,11 +79,11 @@ const reviewsBy = {
   const [{ c }] = await query('SELECT COUNT(*) AS c FROM listings');
   if (Number(c) > 0) { console.log('Listings already exist, skipping listing/order seeding.'); process.exit(0); }
 
-  for (const [si, cat, title, desc, price, nKeys, weight] of listings) {
+  for (const [si, cat, provider, title, desc, price, nKeys, weight] of listings) {
     const sellerId = sellerIds[si];
-    const [l] = await query('INSERT INTO listings(seller_id,title,category,description,price_paise,created_at) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',
-      [sellerId, title, cat, desc, price * 100, daysAgo(rnd(20, 90))]);
-    const prefix = cat.slice(0, 3).toUpperCase();
+    const [l] = await query('INSERT INTO listings(seller_id,title,category,description,price_paise,provider,created_at) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id',
+      [sellerId, title, cat, desc, price * 100, provider, daysAgo(rnd(20, 90))]);
+    const prefix = provider.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase() || cat.slice(0, 3).toUpperCase();
     const orders = rnd(1, 3) * weight;
     // stock = unsold keys + keys we hand out in historical orders
     const sold = [];
